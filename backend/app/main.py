@@ -950,8 +950,8 @@ if settings.MCP_ENABLED:
 # ─── GraphQL API (additive surface next to REST) ──────────────────────
 # One endpoint, POST /graphql, mounted right after the MCP mount and
 # before the REST router include. REST stays untouched. GraphiQL only
-# when DEBUG; introspection is blocked in production by the
-# DisableIntrospection extension on the schema (app/graphql/schema.py).
+# when DEBUG; introspection is open to signed-in and API-key callers
+# and blocked for guests (app/graphql/extensions.py).
 # No subscriptions in v1: no subscription_protocols, no Subscription
 # type, run streaming stays on REST SSE. multipart uploads stay off.
 from strawberry.fastapi import GraphQLRouter

@@ -961,6 +961,12 @@ export type InviteEdge = {
   node: Invite;
 };
 
+export type InvokeMcpToolPayload = {
+  data?: Maybe<Scalars['JSON']['output']>;
+  error?: Maybe<Scalars['String']['output']>;
+  ok: Scalars['Boolean']['output'];
+};
+
 export type LogoutPayload = {
   revoked?: Maybe<Scalars['Int']['output']>;
   success: Scalars['Boolean']['output'];
@@ -1381,6 +1387,7 @@ export type Mutation = {
   fetchProviderModels: ProviderModels;
   fetchWorkspaceProviderModels: ProviderModels;
   firebaseSignin: AuthPayload;
+  invokeMcpTool: InvokeMcpToolPayload;
   localSignin: AuthPayload;
   localSignup: AuthPayload;
   logout: LogoutPayload;
@@ -1403,8 +1410,11 @@ export type Mutation = {
   retryWebhookLog: WebhookLog;
   rollbackPromptVersion: PromptVersion;
   rotateWebhookSecret: RotateWebhookSecretPayload;
+  runAgent: RunInvocationPayload;
+  runOrchestrator: RunInvocationPayload;
   runScheduleNow: RunScheduleNowPayload;
   runSingleNode: WorkflowExecution;
+  runTeam: RunInvocationPayload;
   seedDemo: DemoSeedPayload;
   seedMcpModels: SeedMcpModelsPayload;
   startAbTest: AbTest;
@@ -1822,6 +1832,14 @@ export type MutationFirebaseSigninArgs = {
 };
 
 
+export type MutationInvokeMcpToolArgs = {
+  args?: InputMaybe<Scalars['JSON']['input']>;
+  serverId: Scalars['ID']['input'];
+  toolName: Scalars['String']['input'];
+  workspaceId: Scalars['ID']['input'];
+};
+
+
 export type MutationLocalSigninArgs = {
   email: Scalars['String']['input'];
   password: Scalars['String']['input'];
@@ -1940,6 +1958,37 @@ export type MutationRotateWebhookSecretArgs = {
 };
 
 
+export type MutationRunAgentArgs = {
+  agentId: Scalars['ID']['input'];
+  input: Scalars['String']['input'];
+  maxCostUsd?: InputMaybe<Scalars['Float']['input']>;
+  maxTokensTotal?: InputMaybe<Scalars['Int']['input']>;
+  maxTurns?: InputMaybe<Scalars['Int']['input']>;
+  mode?: Scalars['String']['input'];
+  sessionId?: InputMaybe<Scalars['String']['input']>;
+  triggerSource?: InputMaybe<Scalars['String']['input']>;
+  userId?: InputMaybe<Scalars['String']['input']>;
+  webhookUrl?: InputMaybe<Scalars['String']['input']>;
+  workspaceId: Scalars['ID']['input'];
+};
+
+
+export type MutationRunOrchestratorArgs = {
+  input: Scalars['String']['input'];
+  maxCostUsd?: InputMaybe<Scalars['Float']['input']>;
+  maxHandoffs?: InputMaybe<Scalars['Int']['input']>;
+  maxTokensTotal?: InputMaybe<Scalars['Int']['input']>;
+  maxTurns?: InputMaybe<Scalars['Int']['input']>;
+  mode?: Scalars['String']['input'];
+  orchestratorId: Scalars['ID']['input'];
+  sessionId?: InputMaybe<Scalars['String']['input']>;
+  triggerSource?: InputMaybe<Scalars['String']['input']>;
+  userId?: InputMaybe<Scalars['String']['input']>;
+  webhookUrl?: InputMaybe<Scalars['String']['input']>;
+  workspaceId: Scalars['ID']['input'];
+};
+
+
 export type MutationRunScheduleNowArgs = {
   id: Scalars['ID']['input'];
   workspaceId: Scalars['ID']['input'];
@@ -1951,6 +2000,22 @@ export type MutationRunSingleNodeArgs = {
   inputOverride?: InputMaybe<Scalars['JSON']['input']>;
   nodeId: Scalars['String']['input'];
   workflowId: Scalars['ID']['input'];
+  workspaceId: Scalars['ID']['input'];
+};
+
+
+export type MutationRunTeamArgs = {
+  input: Scalars['String']['input'];
+  maxCostUsd?: InputMaybe<Scalars['Float']['input']>;
+  maxHandoffs?: InputMaybe<Scalars['Int']['input']>;
+  maxTokensTotal?: InputMaybe<Scalars['Int']['input']>;
+  maxTurns?: InputMaybe<Scalars['Int']['input']>;
+  mode?: Scalars['String']['input'];
+  sessionId?: InputMaybe<Scalars['String']['input']>;
+  teamId: Scalars['ID']['input'];
+  triggerSource?: InputMaybe<Scalars['String']['input']>;
+  userId?: InputMaybe<Scalars['String']['input']>;
+  webhookUrl?: InputMaybe<Scalars['String']['input']>;
   workspaceId: Scalars['ID']['input'];
 };
 
@@ -2458,8 +2523,10 @@ export type Query = {
   publicPrompts: PromptCountedConnection;
   publicTools: ToolCountedConnection;
   renderPrompt: RenderedPrompt;
+  run: Run;
   runSchedule: RunSchedule;
   runSchedules: RunScheduleCountedConnection;
+  runs: RunCountedConnection;
   searchMemory: MemoryEntryCountedConnection;
   secret: Secret;
   secrets: SecretCountedConnection;
@@ -2907,6 +2974,12 @@ export type QueryRenderPromptArgs = {
 };
 
 
+export type QueryRunArgs = {
+  id: Scalars['ID']['input'];
+  workspaceId: Scalars['ID']['input'];
+};
+
+
 export type QueryRunScheduleArgs = {
   id: Scalars['ID']['input'];
   workspaceId: Scalars['ID']['input'];
@@ -2920,6 +2993,17 @@ export type QueryRunSchedulesArgs = {
   last?: InputMaybe<Scalars['Int']['input']>;
   targetId?: InputMaybe<Scalars['ID']['input']>;
   targetType?: InputMaybe<Scalars['String']['input']>;
+  workspaceId: Scalars['ID']['input'];
+};
+
+
+export type QueryRunsArgs = {
+  after?: InputMaybe<Scalars['String']['input']>;
+  before?: InputMaybe<Scalars['String']['input']>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  last?: InputMaybe<Scalars['Int']['input']>;
+  parentOnly?: Scalars['Boolean']['input'];
+  status?: InputMaybe<Scalars['String']['input']>;
   workspaceId: Scalars['ID']['input'];
 };
 
@@ -3260,6 +3344,23 @@ export type RunEdge = {
   cursor: Scalars['String']['output'];
   /** The item at the end of the edge */
   node: Run;
+};
+
+export type RunInvocationPayload = {
+  artifactId?: Maybe<Scalars['String']['output']>;
+  childRuns?: Maybe<Scalars['JSON']['output']>;
+  error?: Maybe<Scalars['String']['output']>;
+  handoffs?: Maybe<Scalars['Int']['output']>;
+  model?: Maybe<Scalars['String']['output']>;
+  output?: Maybe<Scalars['String']['output']>;
+  pendingApproval?: Maybe<Scalars['JSON']['output']>;
+  provider?: Maybe<Scalars['String']['output']>;
+  runId: Scalars['String']['output'];
+  sessionId?: Maybe<Scalars['String']['output']>;
+  status: Scalars['String']['output'];
+  toolCalls?: Maybe<Scalars['JSON']['output']>;
+  totalUsage?: Maybe<Scalars['JSON']['output']>;
+  usage?: Maybe<Scalars['JSON']['output']>;
 };
 
 export type RunSchedule = {

@@ -67,7 +67,7 @@ below will be replaced with current ones.
 | Secrets | Encrypted credential storage, workspace and environment scoped |
 | MCP server | A real MCP server at `/mcp` (Streamable HTTP) with 8 tools: list_workspaces, list_agents, run_agent, list_tools, execute_tool, chat, memory_search, memory_store. Connect Claude Desktop, Cursor, Claude Code, or MCP Inspector with an API key from Settings |
 | MCP gateway | Custom MCP servers with Verify Connection, curated marketplace, SSRF guardrail |
-| GraphQL | A second read/write API at `/graphql` next to REST, with the same auth and workspace checks. Details: [docs/GRAPHQL.md](docs/GRAPHQL.md) |
+| GraphQL | The external invocation API at `/graphql`: outside clients and AIs run agents, orchestrators, teams and MCP tools with an API key, same auth and workspace checks as REST. Details: [docs/GRAPHQL.md](docs/GRAPHQL.md) |
 | Execution traces | Node-level tracing for agent, team, and workflow runs, with tokens and cost on every run |
 | Telemetry | Event logging, audit trails, cost and duration dashboards |
 | Evaluations | Test-case suites, LLM-judged runs, pass rates, regression detection |
@@ -230,10 +230,25 @@ external API, scheduled runs, workflow agent nodes, and team member runs.
 - `GET /mcp/tools`, `GET /mcp/models`: live tool list and model registry
   for the API key guide
 
-**GraphQL** (`POST /graphql`, same origin): dashboard stats, Relay-style
-list connections, run traces, and mutations with the same auth and
-workspace checks as REST. Run start and streaming stay on REST.
-Details: [docs/GRAPHQL.md](docs/GRAPHQL.md).
+**GraphQL** (`POST /graphql`, same origin): the external invocation
+surface. Outside clients and AIs like Claude invoke AgentOS here with
+an API key, same auth and workspace checks as REST. Internal
+frontend-backend traffic stays on REST.
+
+```bash
+curl -s http://localhost:8000/graphql \
+  -H "X-API-Key: $AGENTOS_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "query": "mutation($ws: ID!, $orch: ID!, $input: String!) { runOrchestrator(workspaceId: $ws, orchestratorId: $orch, input: $input) { runId status output } }",
+    "variables": {"ws": "<workspace id>", "orch": "<orchestrator id>", "input": "Draft a launch brief"}
+  }'
+```
+
+`runAgent`, `runTeam` and `invokeMcpTool` work the same way, sync or
+background with polling on the `run` query. Introspection is open to
+API-key clients so an AI can discover the schema. Details:
+[docs/GRAPHQL.md](docs/GRAPHQL.md).
 
 **MCP server** (`POST /mcp`, Streamable HTTP, auth is a Bearer `agos_`
 API key from Settings > API Keys):
@@ -521,7 +536,7 @@ synthesis of the member results.
 - [x] One Settings page with tabs, one reusable tab bar, live API key guide
 - [x] SSO (generic OIDC) and TOTP 2FA
 - [x] Pluggable databases and any S3-compatible storage
-- [x] GraphQL API next to REST, with the same auth and workspace checks
+- [x] GraphQL external invocation API: run agents, orchestrators, teams and MCP tools with an API key, same auth and workspace checks as REST
 
 ## Contributing
 

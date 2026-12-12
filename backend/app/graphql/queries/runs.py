@@ -268,3 +268,62 @@ async def resolve_execution_trace(
         except GraphQLError:
             raise _not_found("Execution not found")
     return ExecutionTrace.from_dict(trace)
+
+
+async def resolve_runs(
+    info: Info[GraphQLContext, None],
+    workspace_id: str,
+    status: str | None = None,
+    parent_only: bool = True,
+    first: int | None = None,
+    after: str | None = None,
+    last: int | None = None,
+    before: str | None = None,
+) -> RunConnection:
+    """Every run in a workspace, newest first.
+
+    Agent, orchestrator and team runs in one list, for external
+    clients that poll history without knowing which entity ran.
+    Parent runs only by default; pass parentOnly false to include
+    child runs.
+    """
+    ctx = info.context
+    workspace = await require_workspace(ctx, str(workspace_id), "read")
+    rows, total = await fetch_all(
+        lambda page, page_size: run_store.list_runs(
+            ctx.db,
+            workspace_id=str(workspace["id"]),
+            status=status,
+            page=page,
+            page_size=page_size,
+            parent_only=parent_only,
+        )
+    )
+    return build_connection(
+        RunConnection,
+        [Run.from_row(row) for row in rows],
+        total,
+        info,
+        before=before,
+        after=after,
+        first=first,
+        last=last,
+    )
+
+
+async def resolve_run(
+    info: Info[GraphQLContext, None],
+    workspace_id: str,
+    id: str,
+) -> Run:
+    """One run by id, for polling a background run to completion.
+
+    Trace steps, tokens and cost ride on the nested fields, the
+    same shape the per-entity run queries return.
+    """
+    ctx = info.context
+    workspace = await require_workspace(ctx, str(workspace_id), "read")
+    run = await run_store.get_run(ctx.db, str(id))
+    if run is None or str(run.get("workspace_id") or "") != str(workspace["id"]):
+        raise _not_found()
+    return Run.from_row(run)

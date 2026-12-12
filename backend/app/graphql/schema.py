@@ -23,13 +23,18 @@ executions, memory, telemetry, admin settings and storage, and
 users. completeSetup was left out then because the setup gate
 returned 409 on /graphql until first-admin setup completed.
 
-Phase 1 of the GraphQL-only migration adds the auth, setup and
-demo mutations (localSignin, localSignup, firebaseSignin,
-refreshSession, logout, logoutAll, the twoFactor* set,
-completeSetup, demoChat, seedDemo, resetDemo) so the frontend can
-move off REST next. The setup gate now lets setupStatus and
-completeSetup through pre-setup and nothing else. REST routes are
-not removed in this phase.
+Phase 1 adds the auth, setup and demo mutations (localSignin,
+localSignup, firebaseSignin, refreshSession, logout, logoutAll,
+the twoFactor* set, completeSetup, demoChat, seedDemo,
+resetDemo). The setup gate lets setupStatus and completeSetup
+through pre-setup and nothing else.
+
+External invocation: GraphQL is the surface outside clients use
+to invoke AgentOS with an API key (runAgent, runOrchestrator,
+runTeam, invokeMcpTool, plus the runs and run polling queries).
+Internal frontend-backend REST stays as it is. Introspection is
+open to signed-in and API-key callers so an external AI can
+discover the schema; guests stay blocked.
 
 PR 10 hardens the endpoint: a depth cap
 (``QueryDepthLimiter``, max depth 10) and a complexity budget
@@ -40,14 +45,17 @@ is frozen, not regenerated.
 """
 
 import strawberry
-from strawberry.extensions import DisableIntrospection, QueryDepthLimiter
+from strawberry.extensions import QueryDepthLimiter
 from strawberry.scalars import JSON
 from strawberry.schema.config import StrawberryConfig
 from strawberry.types import Info
 
 from app.core.config import settings
 from app.graphql.context import GraphQLContext
-from app.graphql.extensions import QuotaErrorExtension
+from app.graphql.extensions import (
+    AuthenticatedIntrospectionExtension,
+    QuotaErrorExtension,
+)
 from app.graphql.limits import (
     MAX_QUERY_COMPLEXITY,
     MAX_QUERY_DEPTH,
@@ -69,6 +77,9 @@ from app.graphql.mutations import (
     resolve_complete_evaluation_run,
     resolve_consolidate_memory,
     resolve_continue_run,
+    resolve_run_agent,
+    resolve_run_orchestrator,
+    resolve_run_team,
     resolve_create_ab_test,
     resolve_create_agent,
     resolve_create_agent_execution,
@@ -112,6 +123,7 @@ from app.graphql.mutations import (
     resolve_delete_workspace_provider_override,
     resolve_disable_mcp_server,
     resolve_enable_mcp_server,
+    resolve_invoke_mcp_tool,
     resolve_execute_evaluation_run,
     resolve_execute_tool,
     resolve_execute_workflow,
@@ -250,6 +262,7 @@ from app.graphql.mutations.memory import (
 )
 from app.graphql.mutations.mcp import (
     DeleteMcpMarketplaceEntryPayload,
+    InvokeMcpToolPayload,
     DeleteMcpServerPayload,
     SeedMcpModelsPayload,
 )
@@ -259,7 +272,7 @@ from app.graphql.mutations.providers import (
     DeleteProviderConfigPayload,
     DeleteWorkspaceProviderOverridePayload,
 )
-from app.graphql.mutations.runs import ContinueRunPayload
+from app.graphql.mutations.runs import ContinueRunPayload, RunInvocationPayload
 from app.graphql.mutations.schedules import (
     DeleteRunSchedulePayload,
     RunScheduleNowPayload,
@@ -352,6 +365,8 @@ from app.graphql.queries import (
     resolve_team_activity,
     resolve_team_activity_stats,
     resolve_team_run,
+    resolve_run,
+    resolve_runs,
     resolve_team_runs,
     resolve_teams,
     resolve_telemetry_events,
@@ -679,6 +694,40 @@ class Query:
         return await resolve_team_run(
             info, str(workspace_id), str(team_id), str(run_id)
         )
+
+    @strawberry.field
+    async def runs(
+        self,
+        info: Info[GraphQLContext, None],
+        workspace_id: strawberry.ID,
+        status: str | None = None,
+        parent_only: bool = True,
+        first: int | None = None,
+        after: str | None = None,
+        last: int | None = None,
+        before: str | None = None,
+    ) -> RunConnection:
+        """Every run in a workspace, newest first, for external clients."""
+        return await resolve_runs(
+            info,
+            str(workspace_id),
+            status=status,
+            parent_only=parent_only,
+            first=first,
+            after=after,
+            last=last,
+            before=before,
+        )
+
+    @strawberry.field
+    async def run(
+        self,
+        info: Info[GraphQLContext, None],
+        workspace_id: strawberry.ID,
+        id: strawberry.ID,
+    ) -> Run:
+        """One run by id. Poll this after a background run start."""
+        return await resolve_run(info, str(workspace_id), str(id))
 
     @strawberry.field
     async def telemetry_events(
@@ -2924,6 +2973,97 @@ class Mutation:
         """Answer an approval prompt, or resume a paused run. REST twin: POST .../agent-runs/{id}/continue."""
         return await resolve_continue_run(info, str(workspace_id), str(id), input)
 
+    @strawberry.field
+    async def run_agent(
+        self,
+        info: Info[GraphQLContext, None],
+        workspace_id: strawberry.ID,
+        agent_id: strawberry.ID,
+        input: str,
+        mode: str = "sync",
+        session_id: str | None = None,
+        user_id: str | None = None,
+        webhook_url: str | None = None,
+        trigger_source: str | None = None,
+        max_turns: int | None = None,
+        max_tokens_total: int | None = None,
+        max_cost_usd: float | None = None,
+    ) -> RunInvocationPayload:
+        """Run an agent, sync or background. REST twin: POST .../agents/{id}/runs."""
+        return await resolve_run_agent(
+            info, str(workspace_id), str(agent_id), input,
+            mode=mode, session_id=session_id, user_id=user_id,
+            webhook_url=webhook_url, trigger_source=trigger_source,
+            max_turns=max_turns, max_tokens_total=max_tokens_total,
+            max_cost_usd=max_cost_usd,
+        )
+
+    @strawberry.field
+    async def run_orchestrator(
+        self,
+        info: Info[GraphQLContext, None],
+        workspace_id: strawberry.ID,
+        orchestrator_id: strawberry.ID,
+        input: str,
+        mode: str = "sync",
+        session_id: str | None = None,
+        user_id: str | None = None,
+        webhook_url: str | None = None,
+        trigger_source: str | None = None,
+        max_handoffs: int | None = None,
+        max_turns: int | None = None,
+        max_tokens_total: int | None = None,
+        max_cost_usd: float | None = None,
+    ) -> RunInvocationPayload:
+        """Run an orchestrator, sync or background. REST twin: POST .../orchestrators/{id}/runs."""
+        return await resolve_run_orchestrator(
+            info, str(workspace_id), str(orchestrator_id), input,
+            mode=mode, session_id=session_id, user_id=user_id,
+            webhook_url=webhook_url, trigger_source=trigger_source,
+            max_handoffs=max_handoffs, max_turns=max_turns,
+            max_tokens_total=max_tokens_total, max_cost_usd=max_cost_usd,
+        )
+
+    @strawberry.field
+    async def run_team(
+        self,
+        info: Info[GraphQLContext, None],
+        workspace_id: strawberry.ID,
+        team_id: strawberry.ID,
+        input: str,
+        mode: str = "sync",
+        session_id: str | None = None,
+        user_id: str | None = None,
+        webhook_url: str | None = None,
+        trigger_source: str | None = None,
+        max_handoffs: int | None = None,
+        max_turns: int | None = None,
+        max_tokens_total: int | None = None,
+        max_cost_usd: float | None = None,
+    ) -> RunInvocationPayload:
+        """Run a team, sync or background. REST twin: POST .../teams/{id}/runs."""
+        return await resolve_run_team(
+            info, str(workspace_id), str(team_id), input,
+            mode=mode, session_id=session_id, user_id=user_id,
+            webhook_url=webhook_url, trigger_source=trigger_source,
+            max_handoffs=max_handoffs, max_turns=max_turns,
+            max_tokens_total=max_tokens_total, max_cost_usd=max_cost_usd,
+        )
+
+    @strawberry.field
+    async def invoke_mcp_tool(
+        self,
+        info: Info[GraphQLContext, None],
+        workspace_id: strawberry.ID,
+        server_id: strawberry.ID,
+        tool_name: str,
+        args: JSON | None = None,
+    ) -> InvokeMcpToolPayload:
+        """Call one tool on an MCP server in this workspace."""
+        return await resolve_invoke_mcp_tool(
+            info, str(workspace_id), str(server_id), tool_name, args
+        )
+
     # ─── PR 8: legacy executions ──────────────────────────
 
     @strawberry.field
@@ -3225,10 +3365,9 @@ class Mutation:
         return await resolve_reset_demo(info)
 
 def _build_schema() -> strawberry.Schema:
-    # Introspection is blocked in production with Strawberry's own
-    # DisableIntrospection extension (graphql-core's
-    # NoSchemaIntrospectionCustomRule underneath). In DEBUG the
-    # extension is off, so GraphiQL can introspect locally.
+    # Introspection is open to signed-in and API-key callers so an
+    # external AI can discover the schema, and blocked for guests
+    # (AuthenticatedIntrospectionExtension in extensions.py).
     # The query limits (PR 10) apply in both modes: depth cap via
     # Strawberry's QueryDepthLimiter, complexity budget via
     # QueryComplexityLimiter (app/graphql/limits.py). Both reject
@@ -3237,11 +3376,10 @@ def _build_schema() -> strawberry.Schema:
     # extension per request, and passing instances is deprecated.
     extensions = [
         QuotaErrorExtension,
+        AuthenticatedIntrospectionExtension,
         lambda: QueryDepthLimiter(max_depth=MAX_QUERY_DEPTH, callback=log_query_depths),
         lambda: QueryComplexityLimiter(max_complexity=MAX_QUERY_COMPLEXITY),
     ]
-    if not settings.DEBUG:
-        extensions.append(DisableIntrospection)
     return strawberry.Schema(
         query=Query,
         mutation=Mutation,

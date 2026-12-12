@@ -14,6 +14,7 @@ from strawberry.types import Info
 
 from app.graphql.context import GraphQLContext, require_workspace
 from app.graphql.mutations.common import (
+    _bad_input,
     _forbidden,
     _not_found,
     build_input,
@@ -224,4 +225,51 @@ async def resolve_seed_mcp_models(
     return SeedMcpModelsPayload(
         seeded=int(count),
         message=f"Seeded {count} default models (0 if already seeded)",
+    )
+
+
+@strawberry.type
+class InvokeMcpToolPayload:
+    """MCP tool call result. ``ok`` false carries the server error."""
+
+    ok: bool
+    data: strawberry.scalars.JSON | None
+    error: str | None
+
+
+async def resolve_invoke_mcp_tool(
+    info: Info[GraphQLContext, None],
+    workspace_id: str,
+    server_id: str,
+    tool_name: str,
+    args: strawberry.scalars.JSON | None = None,
+) -> InvokeMcpToolPayload:
+    """Call one tool on a workspace or instance MCP server.
+
+    No REST twin: this is the external invocation path, the same
+    ``call_custom_mcp_tool`` service agent runs use. Signed in,
+    workspace member or above, API key needs the write scope,
+    because a tool call can change state on the MCP server. The
+    server must belong to this workspace or be instance level.
+    """
+    ctx = info.context
+    require_signed_in(ctx)
+    workspace = await require_workspace(ctx, str(workspace_id), "write")
+    row = await custom_mcp_service.get_custom_mcp_server(ctx.db, str(server_id))
+    if row is None:
+        raise _not_found("MCP server not found")
+    server_workspace = row.get("workspace_id")
+    if server_workspace and str(server_workspace) != str(workspace["id"]):
+        raise _not_found("MCP server not found")
+    if not (tool_name or "").strip():
+        raise _bad_input("toolName is required")
+    if args is not None and not isinstance(args, dict):
+        raise _bad_input("args must be a JSON object")
+    result = await custom_mcp_service.call_custom_mcp_tool(
+        ctx.db, str(workspace["id"]), str(server_id), tool_name.strip(), args or {}
+    )
+    return InvokeMcpToolPayload(
+        ok=bool(result.get("ok")),
+        data=result.get("data"),
+        error=result.get("error"),
     )
