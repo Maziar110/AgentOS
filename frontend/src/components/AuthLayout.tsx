@@ -38,9 +38,9 @@ export default function AuthLayout({ eyebrow, title, subtitle, children, footer 
           <Link
             to="/"
             aria-label="AgentOS Studio - home"
-            className="inline-flex items-center justify-center w-10 h-10 rounded-2xl bg-gradient-to-br from-[#16151a] to-[#08080b] border border-primary-600/40 shadow-lg shadow-primary-500/25 mb-5"
+            className="inline-flex items-center justify-center mb-5"
           >
-            <LogoIcon size={20} />
+            <LogoIcon size={56} />
           </Link>
           <p className="microlabel mb-3">{eyebrow}</p>
           <h1 className="text-4xl font-semibold tracking-tight text-surface-100">{title}</h1>
@@ -59,8 +59,8 @@ export function AuthLoading({ message }: { message: string }) {
     <div className="min-h-screen relative flex items-center justify-center">
       <div className="stage" aria-hidden />
       <div className="text-center space-y-4">
-        <div className="inline-flex items-center justify-center w-10 h-10 rounded-2xl bg-gradient-to-br from-[#16151a] to-[#08080b] border border-primary-600/40 shadow-lg shadow-primary-500/25 mx-auto">
-          <LogoIcon size={20} />
+        <div className="inline-flex items-center justify-center mx-auto">
+          <LogoIcon size={56} />
         </div>
         <div className="flex items-center gap-3 text-surface-400">
           <div className="w-5 h-5 border-2 border-surface-700 border-t-primary-400 rounded-full animate-spin" />
