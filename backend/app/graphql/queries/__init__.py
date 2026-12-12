@@ -80,6 +80,8 @@ from app.graphql.queries.runs import (
     resolve_execution_trace,
     resolve_orchestrator_run,
     resolve_orchestrator_runs,
+    resolve_run,
+    resolve_runs,
     resolve_team_run,
     resolve_team_runs,
 )
@@ -174,6 +176,8 @@ __all__ = [
     "resolve_orchestrator",
     "resolve_orchestrator_run",
     "resolve_orchestrator_runs",
+    "resolve_run",
+    "resolve_runs",
     "resolve_orchestrators",
     "resolve_prompt",
     "resolve_prompt_version",

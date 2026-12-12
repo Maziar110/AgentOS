@@ -62,11 +62,13 @@ from app.graphql.mutations.executions import (
 )
 from app.graphql.mutations.gallery import resolve_clone_gallery_agent
 from app.graphql.mutations.mcp import (
+    InvokeMcpToolPayload,
     resolve_create_mcp_server,
     resolve_delete_mcp_marketplace_entry,
     resolve_delete_mcp_server,
     resolve_disable_mcp_server,
     resolve_enable_mcp_server,
+    resolve_invoke_mcp_tool,
     resolve_refresh_mcp_server,
     resolve_seed_mcp_models,
     resolve_test_mcp_server,
@@ -102,8 +104,12 @@ from app.graphql.mutations.providers import (
     resolve_test_workspace_provider,
 )
 from app.graphql.mutations.runs import (
+    RunInvocationPayload,
     resolve_cancel_run,
     resolve_continue_run,
+    resolve_run_agent,
+    resolve_run_orchestrator,
+    resolve_run_team,
 )
 from app.graphql.mutations.schedules import (
     resolve_create_run_schedule,
@@ -177,6 +183,7 @@ __all__ = [
     "resolve_approve_workflow_execution",
     "resolve_cancel_agent_execution",
     "resolve_cancel_invite",
+    "RunInvocationPayload",
     "resolve_cancel_run",
     "resolve_cancel_workflow_execution",
     "resolve_clear_session_memory",
@@ -185,6 +192,9 @@ __all__ = [
     "resolve_complete_setup",
     "resolve_consolidate_memory",
     "resolve_continue_run",
+    "resolve_run_agent",
+    "resolve_run_orchestrator",
+    "resolve_run_team",
     "resolve_create_ab_test",
     "resolve_create_agent",
     "resolve_create_agent_execution",
@@ -193,6 +203,7 @@ __all__ = [
     "resolve_create_evaluation_run",
     "resolve_create_evaluation_suite",
     "resolve_create_invite",
+    "InvokeMcpToolPayload",
     "resolve_create_mcp_server",
     "resolve_create_orchestrator",
     "resolve_create_prompt",
@@ -228,6 +239,7 @@ __all__ = [
     "resolve_demo_chat",
     "resolve_disable_mcp_server",
     "resolve_enable_mcp_server",
+    "resolve_invoke_mcp_tool",
     "resolve_execute_evaluation_run",
     "resolve_execute_tool",
     "resolve_execute_workflow",

@@ -965,6 +965,12 @@ type InviteEdge {
   node: Invite!
 }
 
+type InvokeMcpToolPayload {
+  ok: Boolean!
+  data: JSON
+  error: String
+}
+
 """
 The `JSON` scalar type represents JSON values as specified by [ECMA-404](https://ecma-international.org/wp-content/uploads/ECMA-404_2nd_edition_december_2017.pdf).
 """
@@ -1426,6 +1432,10 @@ type Mutation {
   cloneGalleryAgent(id: ID!, workspaceId: ID = null): Agent!
   cancelRun(workspaceId: ID!, id: ID!): Run!
   continueRun(workspaceId: ID!, id: ID!, input: ContinueRunInput!): ContinueRunPayload!
+  runAgent(workspaceId: ID!, agentId: ID!, input: String!, mode: String! = "sync", sessionId: String = null, userId: String = null, webhookUrl: String = null, triggerSource: String = null, maxTurns: Int = null, maxTokensTotal: Int = null, maxCostUsd: Float = null): RunInvocationPayload!
+  runOrchestrator(workspaceId: ID!, orchestratorId: ID!, input: String!, mode: String! = "sync", sessionId: String = null, userId: String = null, webhookUrl: String = null, triggerSource: String = null, maxHandoffs: Int = null, maxTurns: Int = null, maxTokensTotal: Int = null, maxCostUsd: Float = null): RunInvocationPayload!
+  runTeam(workspaceId: ID!, teamId: ID!, input: String!, mode: String! = "sync", sessionId: String = null, userId: String = null, webhookUrl: String = null, triggerSource: String = null, maxHandoffs: Int = null, maxTurns: Int = null, maxTokensTotal: Int = null, maxCostUsd: Float = null): RunInvocationPayload!
+  invokeMcpTool(workspaceId: ID!, serverId: ID!, toolName: String!, args: JSON = null): InvokeMcpToolPayload!
   createAgentExecution(workspaceId: ID!, agentId: ID!, input: AgentExecutionCreateInput = null, autoStart: Boolean! = true): AgentExecution!
   startAgentExecution(workspaceId: ID!, id: ID!, autoRun: Boolean! = true): AgentExecution!
   pauseAgentExecution(workspaceId: ID!, id: ID!): AgentExecution!
@@ -1722,6 +1732,8 @@ type Query {
   orchestratorRun(workspaceId: ID!, orchestratorId: ID!, runId: ID!): Run!
   teamRuns(workspaceId: ID!, teamId: ID!, first: Int = null, after: String = null, last: Int = null, before: String = null): RunCountedConnection!
   teamRun(workspaceId: ID!, teamId: ID!, runId: ID!): Run!
+  runs(workspaceId: ID!, status: String = null, parentOnly: Boolean! = true, first: Int = null, after: String = null, last: Int = null, before: String = null): RunCountedConnection!
+  run(workspaceId: ID!, id: ID!): Run!
   telemetryEvents(workspaceId: ID!, eventType: String = null, severity: EventSeverity = null, executionId: ID = null, first: Int = null, after: String = null, last: Int = null, before: String = null): TelemetryEventCountedConnection!
   telemetryStats(workspaceId: ID!, days: Int! = 7): TelemetryStats!
   auditLogs(workspaceId: ID!, action: AuditAction = null, resourceType: String = null, first: Int = null, after: String = null, last: Int = null, before: String = null): AuditLogCountedConnection!
@@ -1882,6 +1894,23 @@ type RunEdge {
 
   """The item at the end of the edge"""
   node: Run!
+}
+
+type RunInvocationPayload {
+  runId: String!
+  sessionId: String
+  status: String!
+  output: String
+  error: String
+  toolCalls: JSON
+  usage: JSON
+  totalUsage: JSON
+  provider: String
+  model: String
+  pendingApproval: JSON
+  artifactId: String
+  childRuns: JSON
+  handoffs: Int
 }
 
 type RunSchedule {

@@ -1,13 +1,13 @@
 # GraphQL in AgentOS
 
-Short answer: AgentOS is moving to GraphQL only. One API type, one
-endpoint, so auth and workspace checks live in exactly one place
-instead of drifting between REST and GraphQL. The migration is
-phased: this phase adds the backend auth, setup and demo mutations
-so the frontend can move next. No REST route is removed yet, and the
-list at the bottom says exactly what still runs on REST today. As
-each surface moves, its REST routes get deleted, not kept as a
-second door.
+Short answer: GraphQL is the external invocation surface. Outside
+clients, curl, another service, an AI like Claude, invoke AgentOS
+over GraphQL with an API key: run agents, orchestrators and teams,
+call MCP tools, read runs, traces, tokens and cost. The internal
+frontend-backend REST API stays as it is; the app itself keeps
+using it. Both surfaces run the same auth verifier and the same
+workspace checks, so a key that cannot do something over REST
+cannot do it over GraphQL either.
 
 ## Endpoint
 
@@ -27,13 +27,16 @@ instead of tokens; trade it plus the code through
 `setupStatus` and `completeSetup`, everything else gets the same 409
 `SETUP_REQUIRED` REST gives.
 
-GraphiQL is served only when `DEBUG` is true. In production the IDE
-is off and introspection is blocked: an introspection query returns an
-error, not the schema. The schema itself is the contract and lives in
-`backend/tests/snapshots/schema.graphql`; the frontend generates its
-typed client from that file (`graphql-codegen`, `frontend/codegen.ts`),
-so a schema change breaks the frontend build instead of failing at
-runtime.
+GraphiQL is served only when `DEBUG` is true. Introspection is open
+to signed-in users and API-key clients, so an external AI can
+discover the schema at runtime instead of guessing field names from
+docs. Guests and unauthenticated callers are blocked. The schema is
+not secret, this project is open source, and every field still
+enforces its own auth and workspace checks. The committed contract
+lives in `backend/tests/snapshots/schema.graphql`; the frontend
+generates its typed client from that file (`graphql-codegen`,
+`frontend/codegen.ts`), so a schema change breaks the frontend
+build instead of failing at runtime.
 
 ## Auth
 
@@ -199,43 +202,143 @@ rejecting a nested-connection fan-out. Each request logs its estimate
 depth operation=... depth=...`), so a spike is visible before it is a
 problem.
 
-## What still runs on REST
+## Invoke AgentOS from outside
 
-Nothing here stays on REST on purpose. This is the remaining
-migration list, in the order it is being worked through. Until a
-surface moves, its REST routes keep the same auth checks; once the
-GraphQL replacement works and the frontend uses it, the REST routes
-are removed.
+This is the part external clients use. Create an API key in
+Settings > API Keys with the `read` and `write` scopes, then send
+it as `X-API-Key`. Run start needs the `write` scope, reads need
+`read`, same as REST.
 
-- Frontend writes: the backend mutations exist, but most pages still
-  call REST for writes until the frontend phase lands. Auth, setup
-  and demo pages move first, now that their mutations exist.
-- Run start and run streaming (`POST .../runs`, the stream modes,
-  MCP gateway chat): needs a start-run mutation plus GraphQL
-  subscriptions or SSE transport on the GraphQL endpoint. This is
-  also the API-key external trigger surface; it becomes a GraphQL
-  mutation with the same key scopes.
-- File transfer: artifact upload and download, user data export,
-  admin settings export, IaC export and import. Upload moves to
-  GraphQL multipart, downloads to signed URLs or a GraphQL field
-  that returns one.
-- Catalog and misc reads with no field yet: agent templates and
-  create-from-template, workspace members list and member removal,
-  workflow node-types, execution graph and list, public invite
-  preview by token, GitHub-search connection test.
-- MCP gateway and marketplace writes that only exist on REST, and
-  the MCP protocol server at `/mcp`. The protocol server is not a
-  REST API surface; it stays a protocol endpoint.
-- Inbound webhooks (`POST /api/v1/webhooks/{token}`) and public
-  workflow forms: external systems POST to these, they cannot speak
-  GraphQL. They stay as narrow, token-gated ingress endpoints, or
-  move to a GraphQL mutation the webhook sender can call, decided
-  per surface.
-- SSO login and callback: browser redirects to and from the identity
-  provider. The session they produce is the same one
-  `refreshSession` rotates; the redirect itself cannot be a
-  mutation.
-- Password change and the Firebase auth-helper proxy (`/__/auth/*`).
-- Operational endpoints that are not an API surface: `/health`,
-  `/ready`, `/config.js`, sitemap, robots, and serving the frontend
-  static files. These stay.
+Run an orchestrator and get the result in one call:
+
+```bash
+curl -s https://your-agentos.example.com/graphql \
+  -H "X-API-Key: $AGENTOS_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "query": "mutation($ws: ID!, $orch: ID!, $input: String!) { runOrchestrator(workspaceId: $ws, orchestratorId: $orch, input: $input) { runId status output childRuns usage totalUsage } }",
+    "variables": {
+      "ws": "<workspace id>",
+      "orch": "<orchestrator id>",
+      "input": "Research the competitive landscape and draft a launch brief"
+    }
+  }'
+```
+
+`runAgent(workspaceId, agentId, input)` and
+`runTeam(workspaceId, teamId, input)` work the same way. Input is
+plain text. Optional arguments on all three: `mode` (`sync` by
+default, or `background`), `sessionId`, `userId`, `webhookUrl`,
+`triggerSource`, `maxTurns`, `maxTokensTotal`, `maxCostUsd`, and
+`maxHandoffs` on orchestrator and team runs.
+
+Background mode returns at once with `status: "pending"` and a
+`runId`. There is no streaming over GraphQL yet, so poll the `run`
+query until the status settles:
+
+```graphql
+query PollRun($workspaceId: ID!, $runId: ID!) {
+  run(workspaceId: $workspaceId, id: $runId) {
+    id
+    status
+    output
+    errorMessage
+    totalTokens
+    costUsd
+    steps(first: 50) {
+      edges { node { seq kind name status durationMs costUsd } }
+    }
+    childRuns(first: 20) {
+      edges { node { id agentName status totalTokens costUsd } }
+    }
+  }
+}
+```
+
+If a run parks on an approval gate, answer it with
+`continueRun(workspaceId, id, input: {decision: "approve"})` and
+stop it with `cancelRun(workspaceId, id)`. The `runs` query lists
+every run in a workspace, newest first, agent, orchestrator and
+team together.
+
+Call a tool on an MCP server connected to the workspace:
+
+```bash
+curl -s https://your-agentos.example.com/graphql \
+  -H "X-API-Key: $AGENTOS_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "query": "mutation($ws: ID!, $server: ID!) { invokeMcpTool(workspaceId: $ws, serverId: $server, toolName: \"echo\", args: {text: \"hi\"}) { ok data error } }",
+    "variables": { "ws": "<workspace id>", "server": "<mcp server id>" }
+  }'
+```
+
+List servers and their tools first with the `mcpServers` and
+`mcpTools` queries. A tool call needs the `write` scope, because
+it can change state on the MCP server. The server must belong to
+the workspace or be an instance-level server.
+
+### Letting an AI drive AgentOS
+
+An AI client like Claude needs three things: the endpoint, an API
+key, and the ids. It can discover everything else by
+introspection, which is open to API-key clients:
+
+```bash
+curl -s https://your-agentos.example.com/graphql \
+  -H "X-API-Key: $AGENTOS_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"query": "{ __type(name: \"Mutation\") { fields { name description } } }"}'
+```
+
+Then find the workspace and what can run in it:
+
+```graphql
+query Discover {
+  workspaces(first: 10) {
+    edges { node { id name } }
+  }
+}
+
+query Runnable($workspaceId: ID!) {
+  agents(workspaceId: $workspaceId, first: 50) {
+    edges { node { id name status } }
+  }
+  orchestrators(workspaceId: $workspaceId, first: 50) {
+    edges { node { id name strategy } }
+  }
+  teams(workspaceId: $workspaceId, first: 50) {
+    edges { node { id name } }
+  }
+  mcpServers(workspaceId: $workspaceId, first: 50) {
+    edges { node { id name enabled } }
+  }
+}
+```
+
+With those ids the AI calls `runAgent`, `runOrchestrator`,
+`runTeam` or `invokeMcpTool` as above, polls `run` for background
+runs, and reads `totalTokens` and `costUsd` off the result. Give
+the key only the scopes it needs: `read` plus `write` to invoke,
+never `admin` unless it manages the workspace.
+
+## What stays on REST
+
+The internal frontend-backend API. The app itself talks REST to
+its own backend; that link is not an external surface and is not
+being migrated. A few protocol and ingress endpoints also stay
+where they are, because the other side cannot speak GraphQL:
+
+- The MCP protocol server at `/mcp`, for MCP clients.
+- Inbound webhooks and public workflow forms, external systems
+  POST to these.
+- SSO login and callback, browser redirects to and from the
+  identity provider.
+- Run streaming over SSE (`.../runs/{id}/stream`). GraphQL
+  clients poll the `run` query instead.
+- Operational endpoints: `/health`, `/ready`, `/config.js`,
+  sitemap, robots, and serving the frontend static files.
+
+Everything an outside client invokes, agents, orchestrators,
+teams, workflows, tools, MCP tools, runs and traces, is on
+GraphQL with the same auth and scopes as REST.

@@ -43,3 +43,28 @@ class QuotaErrorExtension(SchemaExtension):
                 raise
 
         return _resolve()
+
+
+class AuthenticatedIntrospectionExtension(SchemaExtension):
+    """Introspection for signed-in callers, blocked for guests.
+
+    GraphQL is the external invocation surface, so an outside AI
+    or client holding an API key must be able to discover the
+    schema at runtime instead of guessing field names from docs.
+    The schema is not secret, the project is open source, and
+    every field still enforces its own auth and workspace checks.
+    Guests and unauthenticated callers keep the old behaviour:
+    introspection fields are rejected during validation.
+    """
+
+    def on_operation(self):  # type: ignore[no-untyped-def]
+        from graphql import NoSchemaIntrospectionCustomRule
+
+        context = getattr(self.execution_context, "context", None)
+        is_guest = getattr(context, "is_guest", True)
+        if is_guest:
+            self.execution_context.validation_rules = (
+                self.execution_context.validation_rules
+                + (NoSchemaIntrospectionCustomRule,)
+            )
+        yield
