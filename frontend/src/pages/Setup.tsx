@@ -172,7 +172,7 @@ export default function Setup() {
     // label it so the wait is legible.
     return (
       <div className="min-h-screen flex flex-col items-center justify-center gap-4 bg-surface-950">
-        <LogoIcon size={32} />
+        <LogoIcon size={72} />
         <div className="flex items-center gap-3 text-surface-400">
           <div className="w-5 h-5 border-2 border-primary-500 border-t-transparent rounded-full animate-spin" />
           <span className="text-sm">Loading setup…</span>
@@ -185,7 +185,7 @@ export default function Setup() {
     return (
       <div className="min-h-screen flex items-center justify-center bg-surface-950 p-4">
         <div className="glass-panel p-8 max-w-md text-center">
-          <LogoIcon size={32} className="mx-auto mb-4" />
+          <LogoIcon size={72} className="mx-auto mb-4" />
           <h1 className="text-xl font-semibold">Setup is already complete</h1>
           <p className="text-surface-400 text-sm mt-2">
             This instance already has an admin. Change deployment settings in the Admin UI instead.
@@ -246,7 +246,7 @@ export default function Setup() {
     <div className="min-h-screen bg-surface-950 py-10 px-4">
       <div className="max-w-2xl mx-auto space-y-6">
         <div className="text-center">
-          <LogoIcon size={36} className="mx-auto mb-4" />
+          <LogoIcon size={80} className="mx-auto mb-4" />
           <p className="microlabel mb-2">AgentOS Studio · first-run setup</p>
           <h1 className="text-[32px] font-extrabold tracking-tight">Set up this instance</h1>
           <p className="text-surface-400 text-sm mt-2">

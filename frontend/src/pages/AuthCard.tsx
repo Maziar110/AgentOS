@@ -27,9 +27,9 @@ export default function AuthCard({ title, subtitle, children, footer }: AuthCard
           <Link
             to="/"
             aria-label="AgentOS Studio - home"
-            className="inline-flex items-center justify-center w-10 h-10 rounded-2xl bg-gradient-to-br from-[#16151a] to-[#08080b] border border-primary-600/40 shadow-lg shadow-primary-500/25"
+            className="inline-flex items-center justify-center"
           >
-            <LogoIcon size={20} />
+            <LogoIcon size={56} />
           </Link>
         </div>
         <div className="glass-strong rounded-2xl p-5 space-y-3 shadow-glass">

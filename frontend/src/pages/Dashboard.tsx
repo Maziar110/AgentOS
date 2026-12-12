@@ -803,12 +803,12 @@ export default function Dashboard() {
           <div className="relative flex flex-col sm:flex-row sm:items-center gap-6">
             <div className="flex items-center gap-4 min-w-0 flex-1">
               <motion.div
-                className="w-12 h-12 rounded-2xl bg-gradient-to-br from-primary-500 to-primary-700 flex items-center justify-center shadow-lg shadow-primary-500/30 flex-shrink-0"
+                className="flex items-center justify-center flex-shrink-0"
                 initial={{ scale: 0.8, rotate: -6 }}
                 animate={{ scale: 1, rotate: 0 }}
                 transition={{ delay: 0.1, type: 'spring', stiffness: 260, damping: 18 }}
               >
-                <LogoIcon size={24} className="text-white" />
+                <LogoIcon size={52} />
               </motion.div>
               <div className="min-w-0">
                 <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-surface-100">
@@ -872,11 +872,11 @@ export default function Dashboard() {
             <div className="flex-1 min-w-0">
               <motion.div className="flex items-center gap-3 mb-4" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.2, duration: 0.4 }}>
                 <motion.div
-                  className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#16151a] to-[#08080b] border border-primary-600/40 flex items-center justify-center shadow-lg shadow-primary-500/25 flex-shrink-0"
+                  className="flex items-center justify-center flex-shrink-0"
                   whileHover={{ scale: 1.05, rotate: 5 }}
                   transition={{ type: 'spring', stiffness: 300, damping: 20 }}
                 >
-                  <LogoIcon size={22} />
+                  <LogoIcon size={44} />
                 </motion.div>
                 <p className="microlabel">agent orchestration studio</p>
               </motion.div>
@@ -924,8 +924,8 @@ export default function Dashboard() {
         <div className="glass-panel p-5 sm:p-6">
           <div className="flex flex-col sm:flex-row sm:items-center gap-5">
             <div className="flex items-center gap-4 min-w-0 flex-1">
-              <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-primary-500 to-primary-700 flex items-center justify-center shadow-lg shadow-primary-500/30 flex-shrink-0">
-                <LogoIcon size={22} className="text-white" />
+              <div className="flex items-center justify-center flex-shrink-0">
+                <LogoIcon size={44} />
               </div>
               <div className="min-w-0">
                 <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-surface-100">

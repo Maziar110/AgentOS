@@ -466,9 +466,7 @@ export default function Sidebar() {
           className={cn('flex items-center h-16 border-b border-white/[0.05] flex-shrink-0', collapsed ? 'justify-center' : 'px-5')}
         >
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-8 h-8 rounded-lg bg-[#111111] border border-surface-700/50 flex items-center justify-center flex-shrink-0">
-              <LogoIcon size={17} />
-            </div>
+            <LogoIcon size={42} />
             {!collapsed && (
               <div className="min-w-0 leading-tight">
                 {brand === 'AgentOS Studio' ? (

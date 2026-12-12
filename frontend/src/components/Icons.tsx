@@ -873,18 +873,21 @@ export const PanelLeftIcon = icon('PanelLeftIcon', (
   </>
 ))
 
-// ─── Logo - neural "A" sigil with warm-yellow accent (brand mark) ────────
+// ─── Logo - original robot on platform mark, as supplied ────────────────
+// Rendered exactly as the original file: transparent background, no tile,
+// no recoloring. /logo.png is the full mark; the favicon keeps a small
+// head-only version because the platform icons vanish at 16px.
 
-export const LogoIcon = ({ className, size = 28, style }: IconProps) => (
+export const LogoIcon = ({ className, size = 40, style }: IconProps) => (
   <img
     className={className}
-    src="/logo-small.png"
+    src="/logo.png"
     width={size}
     height={size}
     alt=""
     aria-hidden="true"
     draggable={false}
-    style={{ borderRadius: Math.max(4, Math.round(size * 0.22)), ...style }}
+    style={{ objectFit: 'contain', flexShrink: 0, ...style }}
   />
 )
 
