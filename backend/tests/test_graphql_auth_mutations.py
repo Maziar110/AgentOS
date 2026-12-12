@@ -147,6 +147,10 @@ class TestLocalAuth:
         if is_local_mode():
             pytest.skip("local mode has no accounts")
         await _signup(client)
+        # Signup already charged the bucket; start the count fresh.
+        from app.core.rate_limit import reset_rate_limits
+
+        reset_rate_limits()
         monkeypatch.setattr(settings, "RATE_LIMIT_AUTH_PER_MIN", 2)
         for _ in range(2):
             body = await _gql(
