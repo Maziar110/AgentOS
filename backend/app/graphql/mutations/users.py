@@ -19,6 +19,7 @@ from app.graphql.mutations.common import (
     _forbidden,
     _not_found,
     build_input,
+    require_api_key_scope,
     require_signed_in,
     set_fields,
 )
@@ -79,6 +80,7 @@ async def resolve_delete_user(
     require_signed_in(ctx)
     if not ctx.user.get("is_superuser"):
         raise _forbidden("Superuser required")
+    require_api_key_scope("admin")
     user = auth_service.get_user_by_id(ctx.db, str(id))
     if user is None:
         raise _not_found("User not found")

@@ -12,21 +12,26 @@ from strawberry.types import Info
 
 from app.core import deployment
 from app.graphql.context import GraphQLContext
+from app.graphql.mutations.auth import _request
 from app.graphql.mutations.common import (
     _bad_input,
     _forbidden,
     build_input,
+    map_http_error,
     map_service_error,
+    require_api_key_scope,
     require_signed_in,
     set_fields,
 )
 from app.graphql.mutations.inputs import (
     AdminSettingsInput,
+    CompleteSetupInput,
     StorageSettingsInput,
 )
 from app.graphql.queries.admin import resolve_admin_settings
 from app.graphql.types.admin import AdminSettings, StorageSettings
-from app.api.admin import DeploymentPatch, StoragePatch, _audit, _STORAGE_FIELD_MAP
+from app.api import admin as admin_api
+from app.api.admin import DeploymentPatch, SetupRequest, StoragePatch, _audit, _STORAGE_FIELD_MAP
 from app.services import object_storage, two_factor
 
 
@@ -50,6 +55,8 @@ class StorageTestResult:
 def _require_superuser(ctx: GraphQLContext) -> None:
     if not ctx.user.get("is_superuser"):
         raise _forbidden("Superuser required")
+    # REST require_superuser also caps API keys at the admin scope.
+    require_api_key_scope("admin")
 
 
 def _actor(ctx: GraphQLContext) -> str:
@@ -140,4 +147,52 @@ async def resolve_test_storage_settings(
         ok=bool(result.get("ok", False)),
         backend=str(result.get("backend") or ""),
         detail=result.get("detail"),
+    )
+
+
+@strawberry.type
+class CompleteSetupPayload:
+    """First-run setup result, mirroring POST /admin/setup."""
+
+    admin_email: str
+    mode: str
+    claimed: bool
+    message: str
+    locked_keys_skipped: list[str]
+
+
+async def resolve_complete_setup(
+    info: Info[GraphQLContext, None], input: CompleteSetupInput
+) -> CompleteSetupPayload:
+    """Complete first-run setup. REST twin: POST /admin/setup.
+
+    Public while setup is incomplete and setup-token gated, exactly
+    as REST: the handler refuses once setup is done, in local mode,
+    and without the token. The setup gate in main.py lets only this
+    field and setupStatus through pre-setup. The setup token may
+    also ride the X-Setup-Token header, as on REST.
+    """
+    from fastapi import HTTPException
+
+    ctx = info.context
+    data = set_fields(input)
+    if data.get("settings") is not None:
+        data["settings"] = set_fields(data["settings"])
+    body = build_input(SetupRequest, data)
+    request = _request(info)
+    try:
+        result = await admin_api.run_setup(
+            body,
+            request,
+            request.headers.get("x-setup-token"),
+            ctx.db,
+        )
+    except HTTPException as exc:
+        raise map_http_error(exc)
+    return CompleteSetupPayload(
+        admin_email=str(result.get("admin_email") or ""),
+        mode=str(result.get("mode") or ""),
+        claimed=bool(result.get("claimed")),
+        message=str(result.get("message") or ""),
+        locked_keys_skipped=[str(k) for k in (result.get("locked_keys_skipped") or [])],
     )

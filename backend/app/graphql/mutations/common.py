@@ -106,3 +106,50 @@ def build_input(model_cls, data: dict):
         msg = first.get("msg", "Invalid input")
         detail = f"{loc}: {msg}" if loc else msg
         raise _bad_input(detail)
+
+
+def map_http_error(exc: Exception) -> GraphQLError:
+    """Map an HTTPException from a REST handler to a GraphQL error.
+
+    The auth, setup and demo resolvers call the REST handler
+    functions directly (their logic lives in the handler, not a
+    service), so their failures arrive as HTTPExceptions. The code
+    mapping matches ``map_service_error``, plus 429 RATE_LIMITED
+    and 503 UNAVAILABLE for the caps and demo outages those
+    handlers answer with.
+    """
+    status = getattr(exc, "status_code", None)
+    detail = getattr(exc, "detail", None)
+    message = detail if isinstance(detail, str) else str(detail or exc)
+    if status == 401:
+        return GraphQLError(message, extensions={"code": "UNAUTHENTICATED"})
+    if status == 403:
+        return GraphQLError(message, extensions={"code": "FORBIDDEN"})
+    if status == 404:
+        return GraphQLError(message, extensions={"code": "NOT_FOUND"})
+    if status in (400, 409, 410, 422):
+        return GraphQLError(message, extensions={"code": "BAD_USER_INPUT"})
+    if status == 429:
+        return GraphQLError(message, extensions={"code": "RATE_LIMITED"})
+    if status == 503:
+        return GraphQLError(message, extensions={"code": "UNAVAILABLE"})
+    raise exc
+
+
+def require_api_key_scope(*scopes: str) -> None:
+    """Enforce API key scopes, exactly as the REST dependency does.
+
+    No-op for JWT, Firebase, local-mode and guest callers. A key
+    that lacks a required scope gets FORBIDDEN. REST applies this
+    through ``require_superuser`` and ``require_api_key_scope``;
+    GraphQL superuser and API-key-management resolvers call this so
+    a read-only key owned by a superuser stays read-only here too.
+    """
+    from fastapi import HTTPException
+
+    from app.api.deps import check_api_key_scope
+
+    try:
+        check_api_key_scope(*scopes)
+    except HTTPException as exc:
+        raise map_http_error(exc)

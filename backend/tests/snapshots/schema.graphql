@@ -398,6 +398,20 @@ type AuditLogEdge {
   node: AuditLog!
 }
 
+type AuthPayload {
+  accessToken: String
+  refreshToken: String
+  tokenType: String!
+  user: User
+  twoFactorRequired: Boolean!
+  challengeToken: String
+  setupRequired: Boolean!
+}
+
+type BackupCodesPayload {
+  backupCodes: [String!]!
+}
+
 type Budget {
   budget: BudgetSettings!
   monthly: PeriodCosts!
@@ -446,6 +460,24 @@ type ClearSessionMemoryPayload {
   success: Boolean!
   deleted: Int!
   sessionId: String!
+}
+
+input CompleteSetupInput {
+  adminEmail: String!
+  adminName: String
+  mode: String
+  settings: SetupSettingsInput
+  setupToken: String
+  idToken: String
+  adminPassword: String
+}
+
+type CompleteSetupPayload {
+  adminEmail: String!
+  mode: String!
+  claimed: Boolean!
+  message: String!
+  lockedKeysSkipped: [String!]!
 }
 
 type ConsolidateMemoryPayload {
@@ -631,12 +663,42 @@ type DeleteWorkspaceProviderOverridePayload {
   provider: String!
 }
 
+input DemoChatMessageInput {
+  role: String!
+  content: String!
+}
+
+type DemoChatPayload {
+  id: String!
+  model: String!
+  provider: String!
+  choices: JSON!
+  usage: DemoChatUsage!
+  costUsd: Float!
+  created: DateTime!
+  remainingMinute: Int
+  remainingHour: Int
+}
+
+type DemoChatUsage {
+  promptTokens: Int!
+  completionTokens: Int!
+  totalTokens: Int!
+}
+
 type DemoPublishedAgent {
   id: ID!
   name: String
   description: String
   modelProvider: String
   modelName: String
+}
+
+type DemoSeedPayload {
+  id: ID!
+  name: String
+  slug: String
+  message: String!
 }
 
 type DemoWorkspace {
@@ -907,6 +969,11 @@ type InviteEdge {
 The `JSON` scalar type represents JSON values as specified by [ECMA-404](https://ecma-international.org/wp-content/uploads/ECMA-404_2nd_edition_december_2017.pdf).
 """
 scalar JSON @specifiedBy(url: "https://ecma-international.org/wp-content/uploads/ECMA-404_2nd_edition_december_2017.pdf")
+
+type LogoutPayload {
+  success: Boolean!
+  revoked: Int
+}
 
 type McpCall {
   id: String!
@@ -1376,6 +1443,21 @@ type Mutation {
   deleteCurrentUser: DeleteUserPayload!
   updateUser(id: ID!, input: UserUpdateInput!): User!
   deleteUser(id: ID!): DeleteUserPayload!
+  localSignin(email: String!, password: String!): AuthPayload!
+  localSignup(email: String!, password: String!, fullName: String = null): AuthPayload!
+  firebaseSignin(idToken: String!): AuthPayload!
+  refreshSession(refreshToken: String!): AuthPayload!
+  logout: LogoutPayload!
+  logoutAll: LogoutPayload!
+  twoFactorChallenge(challengeToken: String!, code: String!): AuthPayload!
+  twoFactorSetup(challengeToken: String = null): TwoFactorSetupPayload!
+  twoFactorVerifySetup(code: String!, challengeToken: String = null): TwoFactorVerifySetupPayload!
+  twoFactorDisable(code: String!): TwoFactorDisablePayload!
+  twoFactorRegenerateBackupCodes: BackupCodesPayload!
+  completeSetup(input: CompleteSetupInput!): CompleteSetupPayload!
+  demoChat(agentId: ID!, messages: [DemoChatMessageInput!]!): DemoChatPayload!
+  seedDemo: DemoSeedPayload!
+  resetDemo: DemoSeedPayload!
 }
 
 type Orchestrator {
@@ -1967,6 +2049,35 @@ type SeedMcpModelsPayload {
   message: String!
 }
 
+input SetupSettingsInput {
+  guestEnabled: Boolean
+  demoEnabled: Boolean
+  registrationOpen: Boolean
+  galleryPublic: Boolean
+  defaultProvider: String
+  defaultModel: String
+  demoBudgetMonthlyUsd: Float
+  demoBudgetDailyUsd: Float
+  guestChatPerMinute: Int
+  guestChatPerHour: Int
+  passwordMinLength: Int
+  sessionTimeoutHours: Int
+  maxSessionsPerUser: Int
+  allowUserProviderKeys: Boolean
+  artifactMaxSizeMb: Int
+  telemetryRetentionDays: Int
+  auditRetentionDays: Int
+  instanceName: String
+  instanceTagline: String
+  demoResetEnabled: Boolean
+  ssoEnabled: Boolean
+  ssoIssuerUrl: String
+  ssoClientId: String
+  ssoScopes: String
+  ssoDisplayName: String
+  require2fa: Boolean
+}
+
 type SetupStatus {
   mode: String!
   authMode: String!
@@ -2301,11 +2412,28 @@ input ToolUpdateInput {
   tags: [String!]
 }
 
+type TwoFactorDisablePayload {
+  message: String!
+}
+
+type TwoFactorSetupPayload {
+  secret: String!
+  otpauthUrl: String!
+  qrSvgDataUri: String!
+}
+
 type TwoFactorStatus {
   enabled: Boolean!
   enrolled: Boolean!
   backupCodesRemaining: Int!
   requiredByPolicy: Boolean!
+}
+
+type TwoFactorVerifySetupPayload {
+  backupCodes: [String!]!
+  accessToken: String
+  refreshToken: String
+  user: User
 }
 
 type User {

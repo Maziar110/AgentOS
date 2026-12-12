@@ -15,6 +15,7 @@ from app.graphql.mutations.common import (
     _not_found,
     build_input,
     map_service_error,
+    require_api_key_scope,
     require_signed_in,
     set_fields,
 )
@@ -121,6 +122,7 @@ async def resolve_create_api_key(
     """Create an API key. REST twin: POST /api-keys."""
     ctx = info.context
     require_signed_in(ctx)
+    require_api_key_scope("admin")
     key_in = build_input(ApiKeyCreate, set_fields(input))
     row, full_key = await api_key_service.create_api_key(
         ctx.db, str(ctx.user.get("id") or ""), key_in
@@ -140,6 +142,7 @@ async def resolve_delete_api_key(
     """
     ctx = info.context
     require_signed_in(ctx)
+    require_api_key_scope("admin")
     user_id = str(ctx.user.get("id") or "")
     row = await api_key_service.get_api_key_by_id(ctx.db, str(key_id), user_id)
     if row is None:

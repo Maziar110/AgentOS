@@ -18,6 +18,7 @@ from app.graphql.mutations.common import (
     _not_found,
     build_input,
     map_service_error,
+    require_api_key_scope,
     require_signed_in,
     set_fields,
 )
@@ -60,6 +61,7 @@ class SeedMcpModelsPayload:
 def _require_superuser(ctx: GraphQLContext) -> None:
     if not ctx.user.get("is_superuser"):
         raise _forbidden("Superuser required")
+    require_api_key_scope("admin")
 
 
 async def _server_in_workspace(
