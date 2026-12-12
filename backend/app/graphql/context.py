@@ -14,13 +14,22 @@ errors surface as GraphQL errors with ``extensions.code`` ``FORBIDDEN``
 / ``NOT_FOUND`` matching REST 403 / 404.
 """
 
+import json
 from dataclasses import dataclass, field
 
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Request
+from fastapi.security import HTTPAuthorizationCredentials
 from graphql import GraphQLError
 from strawberry.fastapi import BaseContext
 
-from app.api.deps import get_current_user_or_guest, is_guest_user
+from app.api.deps import (
+    api_key_scheme,
+    bearer_scheme,
+    get_current_user_or_guest,
+    get_guest_user,
+    is_guest_user,
+)
+from app.graphql.operation import PRE_AUTH_FIELDS, operation_fields_allowed
 from app.core.database import get_db
 from app.core.db import AnyDB
 from app.core.enums import MembershipRole
@@ -45,16 +54,61 @@ class GraphQLContext(BaseContext):
         super().__init__()
 
 
+async def _is_pre_auth_operation(request: Request) -> bool:
+    """True when the operation only asks for pre-auth root fields.
+
+    Reads the query from the GET params or the JSON body (a batched
+    list must be pre-auth in every entry). Anything unparsable is
+    not pre-auth: fail closed.
+    """
+    if request.method == "GET":
+        return operation_fields_allowed(
+            request.query_params.get("query"),
+            request.query_params.get("operationName"),
+            PRE_AUTH_FIELDS,
+        )
+    try:
+        payload = json.loads(await request.body() or b"{}")
+    except Exception:
+        return False
+    entries = payload if isinstance(payload, list) else [payload]
+    if not entries:
+        return False
+    return all(
+        isinstance(entry, dict)
+        and operation_fields_allowed(
+            entry.get("query"), entry.get("operationName"), PRE_AUTH_FIELDS
+        )
+        for entry in entries
+    )
+
+
 async def get_graphql_context(
-    user: dict = Depends(get_current_user_or_guest),
+    request: Request,
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    api_key: str | None = Depends(api_key_scheme),
     db: AnyDB = Depends(get_db),
 ) -> GraphQLContext:
     """Build the GraphQL context for one request.
 
-    Passed as ``context_getter`` to the router in ``main.py``. When
-    guest mode is off this raises the same 401 REST raises, from the
-    same verifier, before any resolver runs.
+    Passed as ``context_getter`` to the router in ``main.py``. Runs
+    the same verifier as REST. When guest mode is off, an
+    unauthenticated request raises the same 401 REST raises, before
+    any resolver runs, with one exception: an operation made only
+    of pre-auth fields (sign-in, sign-up, 2FA challenge, refresh,
+    setup, demo chat) resolves as the guest user, because those
+    REST entry points are public even with guest mode off and the
+    login page must be able to reach them. Each such resolver
+    enforces its own rules from there.
     """
+    try:
+        user = await get_current_user_or_guest(
+            credentials=credentials, api_key=api_key, db=db
+        )
+    except HTTPException:
+        if not await _is_pre_auth_operation(request):
+            raise
+        user = get_guest_user()
     return GraphQLContext(
         user=user,
         is_guest=is_guest_user(user),

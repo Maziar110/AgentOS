@@ -42,6 +42,10 @@ def _not_found(detail: str = "User not found") -> GraphQLError:
 def _require_superuser(ctx: GraphQLContext) -> None:
     if not ctx.user.get("is_superuser"):
         raise _forbidden("Superuser required")
+    # REST require_superuser also caps API keys at the admin scope.
+    from app.graphql.mutations.common import require_api_key_scope
+
+    require_api_key_scope("admin")
 
 
 def _require_signed_in(ctx: GraphQLContext) -> None:

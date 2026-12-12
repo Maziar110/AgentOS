@@ -646,7 +646,9 @@ app.add_middleware(SecurityHeadersMiddleware)
 # unaffected. The check is cached 60s and fails OPEN on a DB error: a
 # Firebase outage must not brick the app, it only delays the gate.
 # /graphql is gated the same way as /api/v1, so an unconfigured
-# deployment answers 409 there too.
+# deployment answers 409 there too, except an operation made only
+# of setupStatus / completeSetup, the twins of the two REST
+# exceptions.
 import time as _time
 
 _setup_gate_cache: dict = {"ts": 0.0, "required": False}
@@ -670,6 +672,47 @@ def _setup_gate_required() -> bool:
     return required
 
 
+async def _graphql_pre_setup_allowed(request: Request) -> bool:
+    """True when a /graphql operation only asks for setup fields.
+
+    Pre-setup, REST allows exactly setup status and setup itself, so
+    GraphQL allows exactly ``setupStatus`` and ``completeSetup``.
+    The document is parsed and every root field must be on that
+    list; anything else, or anything unparsable, stays gated. The
+    body is replayed for the downstream handler after reading it.
+    """
+    from app.graphql.operation import PRE_SETUP_FIELDS, operation_fields_allowed
+
+    if request.method == "GET":
+        return operation_fields_allowed(
+            request.query_params.get("query"),
+            request.query_params.get("operationName"),
+            PRE_SETUP_FIELDS,
+        )
+    body = await request.body()
+
+    async def _receive():
+        return {"type": "http.request", "body": body, "more_body": False}
+
+    request._receive = _receive  # noqa: SLF001 - body replay for downstream
+    try:
+        import json as _json
+
+        payload = _json.loads(body or b"{}")
+    except Exception:
+        return False
+    entries = payload if isinstance(payload, list) else [payload]
+    if not entries:
+        return False
+    return all(
+        isinstance(entry, dict)
+        and operation_fields_allowed(
+            entry.get("query"), entry.get("operationName"), PRE_SETUP_FIELDS
+        )
+        for entry in entries
+    )
+
+
 @app.middleware("http")
 async def setup_gate(request: Request, call_next):
     path = request.url.path
@@ -679,6 +722,14 @@ async def setup_gate(request: Request, call_next):
         f"{settings.API_V1_PREFIX}/admin/setup",
     ):
         if _setup_gate_required():
+            if path.startswith("/graphql") and await _graphql_pre_setup_allowed(
+                request
+            ):
+                response = await call_next(request)
+                # Setup just completed: drop the cached gate verdict
+                # so the next request is not 409d for up to a minute.
+                _setup_gate_cache.update({"ts": 0.0, "required": False})
+                return response
             from fastapi.responses import JSONResponse
 
             return JSONResponse(
@@ -688,7 +739,10 @@ async def setup_gate(request: Request, call_next):
                     "setup_required": True,
                 },
             )
-    return await call_next(request)
+    response = await call_next(request)
+    if path == f"{settings.API_V1_PREFIX}/admin/setup" and response.status_code < 300:
+        _setup_gate_cache.update({"ts": 0.0, "required": False})
+    return response
 
 
 # ─── Real MCP protocol server ────────────────────────────────

@@ -407,6 +407,20 @@ export type AuditLogEdge = {
   node: AuditLog;
 };
 
+export type AuthPayload = {
+  accessToken?: Maybe<Scalars['String']['output']>;
+  challengeToken?: Maybe<Scalars['String']['output']>;
+  refreshToken?: Maybe<Scalars['String']['output']>;
+  setupRequired: Scalars['Boolean']['output'];
+  tokenType: Scalars['String']['output'];
+  twoFactorRequired: Scalars['Boolean']['output'];
+  user?: Maybe<User>;
+};
+
+export type BackupCodesPayload = {
+  backupCodes: Array<Scalars['String']['output']>;
+};
+
 export type Budget = {
   alerts: Array<BudgetAlert>;
   blocked: Scalars['Boolean']['output'];
@@ -455,6 +469,24 @@ export type ClearSessionMemoryPayload = {
   deleted: Scalars['Int']['output'];
   sessionId: Scalars['String']['output'];
   success: Scalars['Boolean']['output'];
+};
+
+export type CompleteSetupInput = {
+  adminEmail: Scalars['String']['input'];
+  adminName?: InputMaybe<Scalars['String']['input']>;
+  adminPassword?: InputMaybe<Scalars['String']['input']>;
+  idToken?: InputMaybe<Scalars['String']['input']>;
+  mode?: InputMaybe<Scalars['String']['input']>;
+  settings?: InputMaybe<SetupSettingsInput>;
+  setupToken?: InputMaybe<Scalars['String']['input']>;
+};
+
+export type CompleteSetupPayload = {
+  adminEmail: Scalars['String']['output'];
+  claimed: Scalars['Boolean']['output'];
+  lockedKeysSkipped: Array<Scalars['String']['output']>;
+  message: Scalars['String']['output'];
+  mode: Scalars['String']['output'];
 };
 
 export type ConsolidateMemoryPayload = {
@@ -637,12 +669,42 @@ export type DeleteWorkspaceProviderOverridePayload = {
   success: Scalars['Boolean']['output'];
 };
 
+export type DemoChatMessageInput = {
+  content: Scalars['String']['input'];
+  role: Scalars['String']['input'];
+};
+
+export type DemoChatPayload = {
+  choices: Scalars['JSON']['output'];
+  costUsd: Scalars['Float']['output'];
+  created: Scalars['DateTime']['output'];
+  id: Scalars['String']['output'];
+  model: Scalars['String']['output'];
+  provider: Scalars['String']['output'];
+  remainingHour?: Maybe<Scalars['Int']['output']>;
+  remainingMinute?: Maybe<Scalars['Int']['output']>;
+  usage: DemoChatUsage;
+};
+
+export type DemoChatUsage = {
+  completionTokens: Scalars['Int']['output'];
+  promptTokens: Scalars['Int']['output'];
+  totalTokens: Scalars['Int']['output'];
+};
+
 export type DemoPublishedAgent = {
   description?: Maybe<Scalars['String']['output']>;
   id: Scalars['ID']['output'];
   modelName?: Maybe<Scalars['String']['output']>;
   modelProvider?: Maybe<Scalars['String']['output']>;
   name?: Maybe<Scalars['String']['output']>;
+};
+
+export type DemoSeedPayload = {
+  id: Scalars['ID']['output'];
+  message: Scalars['String']['output'];
+  name?: Maybe<Scalars['String']['output']>;
+  slug?: Maybe<Scalars['String']['output']>;
 };
 
 export type DemoWorkspace = {
@@ -897,6 +959,11 @@ export type InviteEdge = {
   cursor: Scalars['String']['output'];
   /** The item at the end of the edge */
   node: Invite;
+};
+
+export type LogoutPayload = {
+  revoked?: Maybe<Scalars['Int']['output']>;
+  success: Scalars['Boolean']['output'];
 };
 
 export type McpCall = {
@@ -1262,6 +1329,7 @@ export type Mutation = {
   clearSessionMemory: ClearSessionMemoryPayload;
   cloneGalleryAgent: Agent;
   completeEvaluationRun: EvaluationRun;
+  completeSetup: CompleteSetupPayload;
   consolidateMemory: ConsolidateMemoryPayload;
   continueRun: ContinueRunPayload;
   createAbTest: AbTest;
@@ -1304,6 +1372,7 @@ export type Mutation = {
   deleteWorkflow: DeleteWorkflowPayload;
   deleteWorkspace: DeleteWorkspacePayload;
   deleteWorkspaceProviderOverride: DeleteWorkspaceProviderOverridePayload;
+  demoChat: DemoChatPayload;
   disableMcpServer: McpServer;
   enableMcpServer: McpServer;
   executeEvaluationRun: EvaluationRun;
@@ -1311,6 +1380,11 @@ export type Mutation = {
   executeWorkflow: WorkflowExecution;
   fetchProviderModels: ProviderModels;
   fetchWorkspaceProviderModels: ProviderModels;
+  firebaseSignin: AuthPayload;
+  localSignin: AuthPayload;
+  localSignup: AuthPayload;
+  logout: LogoutPayload;
+  logoutAll: LogoutPayload;
   pauseAgentExecution: AgentExecution;
   pauseWorkflowExecution: WorkflowExecution;
   publishAgent: Agent;
@@ -1319,6 +1393,8 @@ export type Mutation = {
   recordAbTestResult: AbTestResult;
   recordTelemetryEvent: TelemetryEvent;
   refreshMcpServer: McpServerRefreshResult;
+  refreshSession: AuthPayload;
+  resetDemo: DemoSeedPayload;
   resetUserTwoFactor: ResetUserTwoFactorPayload;
   resumeAgentExecution: AgentExecution;
   resumeWorkflowExecution: WorkflowExecution;
@@ -1329,6 +1405,7 @@ export type Mutation = {
   rotateWebhookSecret: RotateWebhookSecretPayload;
   runScheduleNow: RunScheduleNowPayload;
   runSingleNode: WorkflowExecution;
+  seedDemo: DemoSeedPayload;
   seedMcpModels: SeedMcpModelsPayload;
   startAbTest: AbTest;
   startAgentExecution: AgentExecution;
@@ -1340,6 +1417,11 @@ export type Mutation = {
   testStorageSettings: StorageTestResult;
   testWebhookDebugger: WebhookLog;
   testWorkspaceProvider: ProviderTestResult;
+  twoFactorChallenge: AuthPayload;
+  twoFactorDisable: TwoFactorDisablePayload;
+  twoFactorRegenerateBackupCodes: BackupCodesPayload;
+  twoFactorSetup: TwoFactorSetupPayload;
+  twoFactorVerifySetup: TwoFactorVerifySetupPayload;
   unpublishAgent: Agent;
   updateAbTestVariant: AbTestVariant;
   updateAdminSettings: AdminSettings;
@@ -1430,6 +1512,11 @@ export type MutationCloneGalleryAgentArgs = {
 export type MutationCompleteEvaluationRunArgs = {
   runId: Scalars['ID']['input'];
   workspaceId: Scalars['ID']['input'];
+};
+
+
+export type MutationCompleteSetupArgs = {
+  input: CompleteSetupInput;
 };
 
 
@@ -1676,6 +1763,12 @@ export type MutationDeleteWorkspaceProviderOverrideArgs = {
 };
 
 
+export type MutationDemoChatArgs = {
+  agentId: Scalars['ID']['input'];
+  messages: Array<DemoChatMessageInput>;
+};
+
+
 export type MutationDisableMcpServerArgs = {
   id: Scalars['ID']['input'];
   workspaceId: Scalars['ID']['input'];
@@ -1721,6 +1814,24 @@ export type MutationFetchWorkspaceProviderModelsArgs = {
   input?: InputMaybe<FetchModelsInput>;
   provider: Scalars['String']['input'];
   workspaceId: Scalars['ID']['input'];
+};
+
+
+export type MutationFirebaseSigninArgs = {
+  idToken: Scalars['String']['input'];
+};
+
+
+export type MutationLocalSigninArgs = {
+  email: Scalars['String']['input'];
+  password: Scalars['String']['input'];
+};
+
+
+export type MutationLocalSignupArgs = {
+  email: Scalars['String']['input'];
+  fullName?: InputMaybe<Scalars['String']['input']>;
+  password: Scalars['String']['input'];
 };
 
 
@@ -1772,6 +1883,11 @@ export type MutationRecordTelemetryEventArgs = {
 export type MutationRefreshMcpServerArgs = {
   id: Scalars['ID']['input'];
   workspaceId: Scalars['ID']['input'];
+};
+
+
+export type MutationRefreshSessionArgs = {
+  refreshToken: Scalars['String']['input'];
 };
 
 
@@ -1892,6 +2008,28 @@ export type MutationTestWebhookDebuggerArgs = {
 export type MutationTestWorkspaceProviderArgs = {
   provider: Scalars['String']['input'];
   workspaceId: Scalars['ID']['input'];
+};
+
+
+export type MutationTwoFactorChallengeArgs = {
+  challengeToken: Scalars['String']['input'];
+  code: Scalars['String']['input'];
+};
+
+
+export type MutationTwoFactorDisableArgs = {
+  code: Scalars['String']['input'];
+};
+
+
+export type MutationTwoFactorSetupArgs = {
+  challengeToken?: InputMaybe<Scalars['String']['input']>;
+};
+
+
+export type MutationTwoFactorVerifySetupArgs = {
+  challengeToken?: InputMaybe<Scalars['String']['input']>;
+  code: Scalars['String']['input'];
 };
 
 
@@ -3282,6 +3420,35 @@ export type SeedMcpModelsPayload = {
   seeded: Scalars['Int']['output'];
 };
 
+export type SetupSettingsInput = {
+  allowUserProviderKeys?: InputMaybe<Scalars['Boolean']['input']>;
+  artifactMaxSizeMb?: InputMaybe<Scalars['Int']['input']>;
+  auditRetentionDays?: InputMaybe<Scalars['Int']['input']>;
+  defaultModel?: InputMaybe<Scalars['String']['input']>;
+  defaultProvider?: InputMaybe<Scalars['String']['input']>;
+  demoBudgetDailyUsd?: InputMaybe<Scalars['Float']['input']>;
+  demoBudgetMonthlyUsd?: InputMaybe<Scalars['Float']['input']>;
+  demoEnabled?: InputMaybe<Scalars['Boolean']['input']>;
+  demoResetEnabled?: InputMaybe<Scalars['Boolean']['input']>;
+  galleryPublic?: InputMaybe<Scalars['Boolean']['input']>;
+  guestChatPerHour?: InputMaybe<Scalars['Int']['input']>;
+  guestChatPerMinute?: InputMaybe<Scalars['Int']['input']>;
+  guestEnabled?: InputMaybe<Scalars['Boolean']['input']>;
+  instanceName?: InputMaybe<Scalars['String']['input']>;
+  instanceTagline?: InputMaybe<Scalars['String']['input']>;
+  maxSessionsPerUser?: InputMaybe<Scalars['Int']['input']>;
+  passwordMinLength?: InputMaybe<Scalars['Int']['input']>;
+  registrationOpen?: InputMaybe<Scalars['Boolean']['input']>;
+  require2fa?: InputMaybe<Scalars['Boolean']['input']>;
+  sessionTimeoutHours?: InputMaybe<Scalars['Int']['input']>;
+  ssoClientId?: InputMaybe<Scalars['String']['input']>;
+  ssoDisplayName?: InputMaybe<Scalars['String']['input']>;
+  ssoEnabled?: InputMaybe<Scalars['Boolean']['input']>;
+  ssoIssuerUrl?: InputMaybe<Scalars['String']['input']>;
+  ssoScopes?: InputMaybe<Scalars['String']['input']>;
+  telemetryRetentionDays?: InputMaybe<Scalars['Int']['input']>;
+};
+
 export type SetupStatus = {
   authMode: Scalars['String']['output'];
   defaultModel?: Maybe<Scalars['String']['output']>;
@@ -3604,11 +3771,28 @@ export type ToolUpdateInput = {
   tags?: InputMaybe<Array<Scalars['String']['input']>>;
 };
 
+export type TwoFactorDisablePayload = {
+  message: Scalars['String']['output'];
+};
+
+export type TwoFactorSetupPayload = {
+  otpauthUrl: Scalars['String']['output'];
+  qrSvgDataUri: Scalars['String']['output'];
+  secret: Scalars['String']['output'];
+};
+
 export type TwoFactorStatus = {
   backupCodesRemaining: Scalars['Int']['output'];
   enabled: Scalars['Boolean']['output'];
   enrolled: Scalars['Boolean']['output'];
   requiredByPolicy: Scalars['Boolean']['output'];
+};
+
+export type TwoFactorVerifySetupPayload = {
+  accessToken?: Maybe<Scalars['String']['output']>;
+  backupCodes: Array<Scalars['String']['output']>;
+  refreshToken?: Maybe<Scalars['String']['output']>;
+  user?: Maybe<User>;
 };
 
 export type User = {

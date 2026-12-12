@@ -20,12 +20,18 @@ schedules, invites and members, providers, MCP servers,
 webhooks, budgets, evaluations, A/B tests, workflows,
 artifacts metadata, gallery clone, run cancel/continue, legacy
 executions, memory, telemetry, admin settings and storage, and
-users. completeSetup is left out on purpose: the setup gate
-returns 409 on /graphql until first-admin setup completes, so
-a completeSetup mutation over GraphQL would be unreachable
-exactly when it is needed. REST setup remains the path.
+users. completeSetup was left out then because the setup gate
+returned 409 on /graphql until first-admin setup completed.
 
-PR 10 hardens the endpoint and closes the program: a depth cap
+Phase 1 of the GraphQL-only migration adds the auth, setup and
+demo mutations (localSignin, localSignup, firebaseSignin,
+refreshSession, logout, logoutAll, the twoFactor* set,
+completeSetup, demoChat, seedDemo, resetDemo) so the frontend can
+move off REST next. The setup gate now lets setupStatus and
+completeSetup through pre-setup and nothing else. REST routes are
+not removed in this phase.
+
+PR 10 hardens the endpoint: a depth cap
 (``QueryDepthLimiter``, max depth 10) and a complexity budget
 (``QueryComplexityLimiter``, max cost 5000, both in
 ``app/graphql/limits.py``), a ``graphql`` scope in the rate limiter,
@@ -56,6 +62,7 @@ from app.graphql.mutations import (
     resolve_cancel_agent_execution,
     resolve_cancel_invite,
     resolve_cancel_run,
+    resolve_complete_setup,
     resolve_cancel_workflow_execution,
     resolve_clear_session_memory,
     resolve_clone_gallery_agent,
@@ -82,6 +89,7 @@ from app.graphql.mutations import (
     resolve_create_workflow,
     resolve_create_workflow_webhook_token,
     resolve_create_workspace,
+    resolve_demo_chat,
     resolve_decline_invite,
     resolve_delete_agent,
     resolve_delete_api_key,
@@ -107,6 +115,7 @@ from app.graphql.mutations import (
     resolve_execute_evaluation_run,
     resolve_execute_tool,
     resolve_execute_workflow,
+    resolve_firebase_signin,
     resolve_fetch_provider_models,
     resolve_fetch_workspace_provider_models,
     resolve_pause_agent_execution,
@@ -114,9 +123,15 @@ from app.graphql.mutations import (
     resolve_publish_agent,
     resolve_put_provider_config,
     resolve_put_workspace_provider_override,
+    resolve_local_signin,
+    resolve_local_signup,
+    resolve_logout,
+    resolve_logout_all,
     resolve_record_ab_test_result,
     resolve_record_telemetry_event,
+    resolve_refresh_session,
     resolve_refresh_mcp_server,
+    resolve_reset_demo,
     resolve_reset_user_two_factor,
     resolve_resume_agent_execution,
     resolve_resume_workflow_execution,
@@ -127,6 +142,7 @@ from app.graphql.mutations import (
     resolve_rotate_webhook_secret,
     resolve_run_schedule_now,
     resolve_run_single_node,
+    resolve_seed_demo,
     resolve_seed_mcp_models,
     resolve_start_ab_test,
     resolve_start_agent_execution,
@@ -134,6 +150,11 @@ from app.graphql.mutations import (
     resolve_stop_ab_test,
     resolve_store_memory,
     resolve_test_mcp_server,
+    resolve_two_factor_challenge,
+    resolve_two_factor_disable,
+    resolve_two_factor_regenerate_backup_codes,
+    resolve_two_factor_setup,
+    resolve_two_factor_verify_setup,
     resolve_test_provider,
     resolve_test_storage_settings,
     resolve_test_webhook_debugger,
@@ -159,9 +180,19 @@ from app.graphql.mutations import (
     resolve_verify_mcp_server,
 )
 from app.graphql.mutations.admin import (
+    CompleteSetupPayload,
     ResetUserTwoFactorPayload,
     StorageTestResult,
 )
+from app.graphql.mutations.auth import (
+    AuthPayload,
+    BackupCodesPayload,
+    LogoutPayload,
+    TwoFactorDisablePayload,
+    TwoFactorSetupPayload,
+    TwoFactorVerifySetupPayload,
+)
+from app.graphql.mutations.demo import DemoChatPayload, DemoSeedPayload
 from app.graphql.mutations.agents import DeleteAgentPayload
 from app.graphql.mutations.artifacts import DeleteArtifactPayload
 from app.graphql.mutations.inputs import (
@@ -176,7 +207,9 @@ from app.graphql.mutations.inputs import (
     ArtifactCreateInput,
     ArtifactUpdateInput,
     BudgetUpdateInput,
+    CompleteSetupInput,
     ContinueRunInput,
+    DemoChatMessageInput,
     EvaluationResultInput,
     EvaluationRunCreateInput,
     EvaluationSuiteCreateInput,
@@ -3079,6 +3112,117 @@ class Mutation:
         """Soft-delete a user. REST twin: DELETE /users/{id} (superuser)."""
         return await resolve_delete_user(info, str(id))
 
+
+    # ─── Phase 1: auth ────────────────────────────────────
+
+    @strawberry.field
+    async def local_signin(
+        self, info: Info[GraphQLContext, None], email: str, password: str
+    ) -> AuthPayload:
+        """Sign in with email/password. REST twin: POST /auth/local/signin."""
+        return await resolve_local_signin(info, email, password)
+
+    @strawberry.field
+    async def local_signup(
+        self,
+        info: Info[GraphQLContext, None],
+        email: str,
+        password: str,
+        full_name: str | None = None,
+    ) -> AuthPayload:
+        """Create a local account. REST twin: POST /auth/local/signup."""
+        return await resolve_local_signup(info, email, password, full_name)
+
+    @strawberry.field
+    async def firebase_signin(
+        self, info: Info[GraphQLContext, None], id_token: str
+    ) -> AuthPayload:
+        """Exchange a Firebase ID token. REST twin: POST /auth/firebase."""
+        return await resolve_firebase_signin(info, id_token)
+
+    @strawberry.field
+    async def refresh_session(
+        self, info: Info[GraphQLContext, None], refresh_token: str
+    ) -> AuthPayload:
+        """Rotate a refresh token. REST twin: POST /auth/refresh."""
+        return await resolve_refresh_session(info, refresh_token)
+
+    @strawberry.field
+    async def logout(self, info: Info[GraphQLContext, None]) -> LogoutPayload:
+        """Revoke the current session. REST twin: POST /auth/logout."""
+        return await resolve_logout(info)
+
+    @strawberry.field
+    async def logout_all(self, info: Info[GraphQLContext, None]) -> LogoutPayload:
+        """Revoke every session. REST twin: POST /auth/logout-all."""
+        return await resolve_logout_all(info)
+
+    @strawberry.field
+    async def two_factor_challenge(
+        self, info: Info[GraphQLContext, None], challenge_token: str, code: str
+    ) -> AuthPayload:
+        """Second login step. REST twin: POST /auth/2fa/challenge."""
+        return await resolve_two_factor_challenge(info, challenge_token, code)
+
+    @strawberry.field
+    async def two_factor_setup(
+        self, info: Info[GraphQLContext, None], challenge_token: str | None = None
+    ) -> TwoFactorSetupPayload:
+        """Start TOTP setup. REST twin: POST /auth/2fa/setup."""
+        return await resolve_two_factor_setup(info, challenge_token)
+
+    @strawberry.field
+    async def two_factor_verify_setup(
+        self,
+        info: Info[GraphQLContext, None],
+        code: str,
+        challenge_token: str | None = None,
+    ) -> TwoFactorVerifySetupPayload:
+        """Confirm TOTP setup. REST twin: POST /auth/2fa/verify-setup."""
+        return await resolve_two_factor_verify_setup(info, code, challenge_token)
+
+    @strawberry.field
+    async def two_factor_disable(
+        self, info: Info[GraphQLContext, None], code: str
+    ) -> TwoFactorDisablePayload:
+        """Turn TOTP off. REST twin: POST /auth/2fa/disable."""
+        return await resolve_two_factor_disable(info, code)
+
+    @strawberry.field
+    async def two_factor_regenerate_backup_codes(
+        self, info: Info[GraphQLContext, None]
+    ) -> BackupCodesPayload:
+        """Fresh backup codes. REST twin: POST /auth/2fa/backup-codes/regenerate."""
+        return await resolve_two_factor_regenerate_backup_codes(info)
+
+    # ─── Phase 1: setup and demo ──────────────────────────
+
+    @strawberry.field
+    async def complete_setup(
+        self, info: Info[GraphQLContext, None], input: CompleteSetupInput
+    ) -> CompleteSetupPayload:
+        """Complete first-run setup. REST twin: POST /admin/setup."""
+        return await resolve_complete_setup(info, input)
+
+    @strawberry.field
+    async def demo_chat(
+        self,
+        info: Info[GraphQLContext, None],
+        agent_id: strawberry.ID,
+        messages: list[DemoChatMessageInput],
+    ) -> DemoChatPayload:
+        """Chat with a demo agent. REST twin: POST /demo/chat."""
+        return await resolve_demo_chat(info, str(agent_id), messages)
+
+    @strawberry.field
+    async def seed_demo(self, info: Info[GraphQLContext, None]) -> DemoSeedPayload:
+        """Seed my demo workspace. REST twin: POST /demo/seed."""
+        return await resolve_seed_demo(info)
+
+    @strawberry.field
+    async def reset_demo(self, info: Info[GraphQLContext, None]) -> DemoSeedPayload:
+        """Reset the public demo. REST twin: POST /demo/reset (superuser)."""
+        return await resolve_reset_demo(info)
 
 def _build_schema() -> strawberry.Schema:
     # Introspection is blocked in production with Strawberry's own

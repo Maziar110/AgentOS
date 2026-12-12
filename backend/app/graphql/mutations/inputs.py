@@ -651,3 +651,67 @@ class UserUpdateInput:
     email: str | None = UNSET
     full_name: str | None = UNSET
     avatar_url: str | None = UNSET
+
+
+# ─── First-run setup ────────────────────────────────────
+
+
+@strawberry.input
+class SetupSettingsInput:
+    """Mirrors ``api/admin.py`` ``SetupSettings``."""
+
+    guest_enabled: bool | None = UNSET
+    demo_enabled: bool | None = UNSET
+    registration_open: bool | None = UNSET
+    gallery_public: bool | None = UNSET
+    default_provider: str | None = UNSET
+    default_model: str | None = UNSET
+    demo_budget_monthly_usd: float | None = UNSET
+    demo_budget_daily_usd: float | None = UNSET
+    guest_chat_per_minute: int | None = UNSET
+    guest_chat_per_hour: int | None = UNSET
+    password_min_length: int | None = UNSET
+    session_timeout_hours: int | None = UNSET
+    max_sessions_per_user: int | None = UNSET
+    allow_user_provider_keys: bool | None = UNSET
+    artifact_max_size_mb: int | None = UNSET
+    telemetry_retention_days: int | None = UNSET
+    audit_retention_days: int | None = UNSET
+    instance_name: str | None = UNSET
+    instance_tagline: str | None = UNSET
+    demo_reset_enabled: bool | None = UNSET
+    sso_enabled: bool | None = UNSET
+    sso_issuer_url: str | None = UNSET
+    sso_client_id: str | None = UNSET
+    sso_scopes: str | None = UNSET
+    sso_display_name: str | None = UNSET
+    require_2fa: bool | None = UNSET
+
+
+@strawberry.input
+class CompleteSetupInput:
+    """Mirrors ``api/admin.py`` ``SetupRequest``.
+
+    The setup token, Firebase ID token and local admin password are
+    write-only inputs, same as the REST body; none is ever returned.
+    """
+
+    admin_email: str
+    admin_name: str | None = UNSET
+    mode: str | None = UNSET
+    settings: SetupSettingsInput | None = UNSET
+    setup_token: str | None = UNSET
+    id_token: str | None = UNSET
+    admin_password: str | None = UNSET
+
+
+# ─── Demo chat ──────────────────────────────────────────
+
+
+@strawberry.input
+class DemoChatMessageInput:
+    """One demo chat message. Roles are checked in the handler,
+    exactly as REST: only user and assistant pass."""
+
+    role: str
+    content: str
