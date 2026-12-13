@@ -86,6 +86,16 @@ export default defineConfig({
       reporter: ['text', 'html'],
       include: ['src/**/*.{ts,tsx}'],
       exclude: ['src/main.tsx', 'src/test/**'],
+      // Gate, not just a report: CI fails if coverage drops below these.
+      // Set a few points under the Dec 2026 actuals (lines 66, statements
+      // 64, functions 54, branches 57) so normal churn passes but a PR
+      // that lands untested code does not.
+      thresholds: {
+        lines: 60,
+        statements: 58,
+        functions: 50,
+        branches: 52,
+      },
     },
   },
 })

@@ -28,7 +28,7 @@ jobs:
         # annotation step's if: failure() actually fires.
         run: |
           set -o pipefail
-          pytest -q --cov=app --cov-report=term-missing --cov-fail-under=70 2>&1 | tee pytest.log
+          pytest -q --cov=app --cov-report=term-missing --cov-fail-under=80 2>&1 | tee pytest.log
       - name: Annotate failing tests
         if: failure()
         run: |
@@ -138,7 +138,7 @@ jobs:
         run: npm run build
       - name: Unit tests
         run: npm test
-      - name: Coverage report (no gate yet)
+      - name: Coverage gate
         run: npm run test:coverage
 
   secret-scan:
