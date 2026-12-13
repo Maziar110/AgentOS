@@ -612,6 +612,34 @@ class SQLiteDB:
 #: engine per URL, shared by every per-request ``SQLAlchemyDB`` handle
 #: (T22, B16). ``:memory:`` SQLite URLs are never cached: each handle
 #: owns a private database.
+# Bare schemes SQLAlchemy would hand to a driver this image doesn't install
+# (psycopg2 for postgres, MySQLdb for mysql), pinned to the ones
+# requirements.txt does. ``postgres`` is also refused outright by
+# SQLAlchemy 2 ("Can't load plugin: sqlalchemy.dialects:postgres"), and
+# many hosts hand out exactly that.
+_SQL_SCHEME_DRIVERS = {
+    "postgres": "postgresql+psycopg",
+    "postgresql": "postgresql+psycopg",
+    "mysql": "mysql+pymysql",
+}
+
+
+def normalize_database_url(url: str | None) -> str:
+    """Make a SQL connection string usable with the drivers we install.
+
+    The scheme is matched case-insensitively (``POSTGRES://`` works) and
+    written back in lower case. A URL that already names a driver
+    (``postgresql+...://``, ``mysql+...://``) keeps it. The rest of the
+    URL is never touched.
+    """
+    url = (url or "").strip()
+    scheme, sep, rest = url.partition("://")
+    if not sep:
+        return url
+    scheme = scheme.lower()
+    return _SQL_SCHEME_DRIVERS.get(scheme, scheme) + sep + rest
+
+
 _ENGINE_CACHE: dict[str, Any] = {}
 _ENGINE_CACHE_LOCK = threading.RLock()
 
@@ -644,7 +672,7 @@ class SQLAlchemyDB:
 
         from app.core.config import settings
 
-        self._url = url or settings.effective_database_url
+        self._url = normalize_database_url(url or settings.effective_database_url)
         if not self._url:
             raise RuntimeError(
                 "DATABASE_URL is not set. Set it to your SQL connection string "

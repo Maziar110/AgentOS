@@ -554,20 +554,8 @@ class Settings(BaseSettings):
 
     @property
     def effective_database_url(self) -> str:
-        """Connection string for the SQL backends (env only, holds a password).
-
-        Many hosts hand out ``postgres://`` URLs, a scheme SQLAlchemy 2
-        refuses ("Can't load plugin: sqlalchemy.dialects:postgres"). Both
-        ``postgres://`` and ``postgresql://`` are pinned to psycopg 3, the
-        driver requirements.txt installs, so the URL works whatever
-        SQLAlchemy picks as its default Postgres driver. A URL that already
-        names a driver (``postgresql+...://``) is left as it is.
-        """
-        url = (self.DATABASE_URL or "").strip()
-        for scheme in ("postgres://", "postgresql://"):
-            if url.startswith(scheme):
-                return "postgresql+psycopg://" + url[len(scheme) :]
-        return url
+        """Connection string for the SQL backends (env only, holds a password)."""
+        return (self.DATABASE_URL or "").strip()
 
     @property
     def effective_mongodb_uri(self) -> str:
