@@ -133,3 +133,12 @@ def test_resolve_falls_back_to_known_list_when_source_cannot_enumerate():
 def test_resolve_override_wins_over_enumeration():
     fake = _FakeSQLite(["users", "agent_runs"])
     assert migrate_storage.resolve_collections(fake, ["tools"]) == ["tools"]
+
+
+def test_build_backend_accepts_host_style_urls():
+    """--target-url postgres://... or mysql://... builds an engine on the
+    installed driver instead of failing on the bare scheme."""
+    pg = migrate_storage.build_backend("postgres", "postgres://db:5432/agentos", None, None, "agentos")
+    assert pg._engine.dialect.driver == "psycopg"
+    my = migrate_storage.build_backend("mysql", "mysql://db:3306/agentos", None, None, "agentos")
+    assert my._engine.dialect.driver == "pymysql"

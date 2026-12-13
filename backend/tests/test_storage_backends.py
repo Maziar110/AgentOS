@@ -10,7 +10,14 @@ import pytest
 
 from app.core.collections import USERS
 from app.core.config import settings
-from app.core.db import FirestoreDB, MongoDB, SQLAlchemyDB, SQLiteDB, make_db
+from app.core.db import (
+    FirestoreDB,
+    MongoDB,
+    SQLAlchemyDB,
+    SQLiteDB,
+    make_db,
+    normalize_database_url,
+)
 
 # ─── SQLAlchemyDB (SQLite URL) ──────────────────────────────────────
 
@@ -68,6 +75,53 @@ def test_sql_needs_url(monkeypatch):
     monkeypatch.setattr(settings, "STORAGE_BACKEND", "sql")
     with pytest.raises(RuntimeError, match="DATABASE_URL is not set"):
         SQLAlchemyDB()
+
+
+@pytest.mark.parametrize(
+    "given, expected",
+    [
+        ("postgres://db:5432/agentos", "postgresql+psycopg://db:5432/agentos"),
+        (
+            "postgresql://db:5432/agentos?sslmode=require",
+            "postgresql+psycopg://db:5432/agentos?sslmode=require",
+        ),
+        ("POSTGRES://db:5432/agentos", "postgresql+psycopg://db:5432/agentos"),
+        ("PostgreSQL://db:5432/agentos", "postgresql+psycopg://db:5432/agentos"),
+        ("postgresql+psycopg://db:5432/agentos", "postgresql+psycopg://db:5432/agentos"),
+        ("mysql://db:3306/agentos", "mysql+pymysql://db:3306/agentos"),
+        ("MySQL://db:3306/agentos", "mysql+pymysql://db:3306/agentos"),
+        ("mysql+pymysql://db:3306/agentos", "mysql+pymysql://db:3306/agentos"),
+        ("sqlite:///data/agentos.db", "sqlite:///data/agentos.db"),
+        ("  ", ""),
+        (None, ""),
+    ],
+)
+def test_normalize_database_url(given, expected):
+    assert normalize_database_url(given) == expected
+
+
+@pytest.mark.parametrize(
+    "url, dialect, driver",
+    [
+        ("postgres://db:5432/agentos", "postgresql", "psycopg"),
+        ("POSTGRESQL://db:5432/agentos", "postgresql", "psycopg"),
+        ("mysql://db:3306/agentos", "mysql", "pymysql"),
+    ],
+)
+def test_sql_url_argument_uses_installed_driver(url, dialect, driver):
+    """SQLAlchemyDB(url=...), the path migrate_storage.py takes, builds an
+    engine on the installed driver. Building an engine does not connect."""
+    db = SQLAlchemyDB(url=url)
+    assert db._engine.dialect.name == dialect
+    assert db._engine.dialect.driver == driver
+
+
+def test_sql_env_url_uses_installed_driver(monkeypatch):
+    """A host-provided postgres:// DATABASE_URL builds a psycopg engine."""
+    monkeypatch.setattr(settings, "DATABASE_URL", "postgres://db:5432/agentos")
+    db = SQLAlchemyDB()
+    assert db._engine.dialect.name == "postgresql"
+    assert db._engine.dialect.driver == "psycopg"
 
 
 def test_sql_and_sqlite_agree(tmp_path):
