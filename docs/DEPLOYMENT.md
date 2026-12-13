@@ -73,57 +73,6 @@ flyctl deploy
 A 1x shared-cpu machine with 1 GB RAM is about $5-6/month. Fly gives a
 small free allowance for new accounts; past that it is pay-as-you-go.
 
-## Dockhold (Postgres)
-
-[Dockhold](https://dockhold.eu) builds the root `Dockerfile` and can run a
-managed Postgres database next to the app. It passes the connection
-string in as `DATABASE_URL`, so this setup uses the Postgres storage
-backend and needs no Firebase project. People sign in with email and
-password.
-
-1. Open [app.dockhold.eu/new](https://app.dockhold.eu/new) and pick your
-   fork of this repo.
-2. Under **App size**, pick 512 MB.
-3. Under **Database**, tick **Add a managed database**.
-4. Under **Environment**, add two variables: `AGENTOS_MODE=server` and
-   `STORAGE_BACKEND=postgres`.
-5. In the **Secrets** list of the same section, add `SECRET_KEY`,
-   `ENCRYPTION_KEY` and `AGENTOS_SETUP_TOKEN`, each a random value (the
-   `python -c` line in the table above makes one).
-6. Click **Deploy app**. Dockhold sets `$PORT` for you, and the app's URL
-   is on its **Overview** tab. Once the build is live,
-   `https://<your-app>/ready` answers `postgres ok`. On the first deploy
-   the database can take a minute to start.
-
-Keep `SECRET_KEY` and `ENCRYPTION_KEY` for the life of the install. New
-values make stored provider keys undecryptable.
-
-The app stays running and does not sleep. The image is larger than
-Dockhold's free plan builds, so it needs a paid app size: $5/month for
-512 MB as of December 2026, see [pricing](https://dockhold.eu/pricing).
-More on the database:
-[Connect a Postgres database](https://dockhold.eu/docs/recipes/connect-a-postgres-database).
-
-### First admin
-
-Server mode answers every request with "setup required" until an admin
-exists. The `/setup` page nominates an admin email for Firebase sign-in.
-Without Firebase, create the admin and its password in one call instead,
-before you share the URL:
-
-```bash
-curl -X POST https://<your-app>/api/v1/admin/setup \
-  -H 'Content-Type: application/json' \
-  -d '{"setup_token": "<your AGENTOS_SETUP_TOKEN>", "mode": "server",
-       "admin_email": "you@example.com", "admin_password": "<a long password>"}'
-```
-
-The answer includes `"claimed": true`. Sign in at
-`https://<your-app>/login` with that email and password. It can take up
-to a minute before sign-in stops saying setup is required. Registration
-stays closed; open it later in the admin settings or with
-`AGENTOS_REGISTRATION_OPEN=1`.
-
 ## Docker / self-host
 
 ```bash
